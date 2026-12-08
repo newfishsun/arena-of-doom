@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>Arena of DOOM</title>
             <style>
         :root {
@@ -1043,8 +1046,687 @@
             background: transparent !important;
         }
     </style>
+
+    <style id="bootAndMobileStyles">
+        html, body {
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+        }
+        button, .hero-card, .mode-card, .skin-btn, [onclick] {
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+        #gameCanvas {
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* === BOOT LOADING + DEVICE SELECTION OVERLAY === */
+        #bootSplashOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: radial-gradient(circle at 50% 35%, #2a120a 0%, #120906 62%, #070302 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+            color: #fff7ed;
+            font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif;
+            transition: opacity 0.35s ease;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        #bootSplashOverlay.boot-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .boot-logo {
+            font-size: clamp(28px, 6vw, 54px);
+            font-weight: 900;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            background: linear-gradient(135deg, #fde047 0%, #f97316 55%, #ef4444 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+            margin-bottom: 6px;
+            filter: drop-shadow(0 6px 24px rgba(249, 115, 22, 0.45));
+        }
+        .boot-subtitle {
+            font-size: clamp(12px, 2vw, 15px);
+            color: #fed7aa;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            opacity: 0.85;
+            margin-bottom: 28px;
+            text-align: center;
+        }
+        #bootLoadingStage {
+            width: min(460px, 88vw);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+        .boot-progress-track {
+            width: 100%;
+            height: 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1.5px solid rgba(251, 146, 60, 0.45);
+            overflow: hidden;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.6), 0 0 18px rgba(249,115,22,0.22);
+        }
+        #bootProgressFill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #ef4444 0%, #f97316 55%, #fde047 100%);
+            box-shadow: 0 0 16px rgba(251, 191, 36, 0.7);
+            transition: width 0.14s linear;
+        }
+        .boot-progress-meta {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 700;
+            color: #fed7aa;
+        }
+        #bootPercentText {
+            font-size: 18px;
+            font-weight: 900;
+            color: #fde047;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Device Selection Stage */
+        #bootDeviceStage {
+            display: none;
+            width: min(740px, 94vw);
+            flex-direction: column;
+            align-items: center;
+            animation: bootFadeUp 0.35s ease;
+        }
+        @keyframes bootFadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .device-prompt-title {
+            font-size: clamp(18px, 3.2vw, 26px);
+            font-weight: 900;
+            letter-spacing: 0.06em;
+            color: #fff7ed;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        .device-prompt-desc {
+            font-size: clamp(12px, 2vw, 14px);
+            color: #fed7aa;
+            opacity: 0.9;
+            margin-bottom: 22px;
+            text-align: center;
+            max-width: 520px;
+        }
+        .device-choice-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            width: 100%;
+        }
+        .device-choice-card {
+            position: relative;
+            background: linear-gradient(155deg, rgba(48, 24, 14, 0.95) 0%, rgba(20, 10, 8, 0.98) 100%);
+            border: 2px solid rgba(251, 146, 60, 0.45);
+            border-radius: 18px;
+            padding: 22px 18px;
+            color: #fff7ed;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+        }
+        .device-choice-card:hover, .device-choice-card:active {
+            transform: translateY(-3px) scale(1.015);
+            border-color: #fde047;
+            box-shadow: 0 12px 32px rgba(249, 115, 22, 0.35);
+        }
+        .device-choice-icon {
+            font-size: clamp(36px, 6vw, 48px);
+            line-height: 1.1;
+        }
+        .device-choice-name {
+            font-size: clamp(17px, 2.5vw, 22px);
+            font-weight: 900;
+            color: #fde047;
+        }
+        .device-choice-sub {
+            font-size: clamp(12px, 1.8vw, 13.5px);
+            color: #fed7aa;
+            line-height: 1.45;
+        }
+        .device-rec-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: #fff;
+            display: none;
+        }
+        @media (max-width: 560px) {
+            .device-choice-grid {
+                grid-template-columns: 1fr;
+            }
+            .device-choice-card {
+                padding: 16px 14px;
+            }
+        }
+
+        /* Quick Device Switch Pill on Menu */
+        #deviceSwitchMenuBtn {
+            position: fixed;
+            top: max(10px, env(safe-area-inset-top));
+            left: max(12px, env(safe-area-inset-left));
+            z-index: 1200;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(251, 146, 60, 0.65);
+            background: rgba(18, 9, 6, 0.88);
+            color: #fde68a;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            touch-action: manipulation;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+        }
+
+        /* === MOBILE DEVICE LAYOUT & HUD OPTIMIZATION === */
+        body.device-mobile #hud .hud-panel {
+            display: none !important;
+        }
+        body.device-mobile #hud .hp-bar-container {
+            bottom: max(14px, env(safe-area-inset-bottom)) !important;
+            width: min(260px, 34vw) !important;
+            height: 22px !important;
+        }
+        body.device-mobile #hpText {
+            font-size: 12px !important;
+        }
+        body.device-mobile #minimap {
+            top: max(10px, env(safe-area-inset-top)) !important;
+            left: max(10px, env(safe-area-inset-left)) !important;
+            right: auto !important;
+            bottom: auto !important;
+            width: min(116px, 24vw) !important;
+            height: min(116px, 24vw) !important;
+        }
+        body.device-mobile #aliveCounter {
+            font-size: 14px !important;
+            padding: 4px 12px !important;
+            top: max(8px, env(safe-area-inset-top)) !important;
+        }
+        body.device-mobile #autoAimHudBadge {
+            top: max(42px, calc(env(safe-area-inset-top) + 36px)) !important;
+            bottom: auto !important;
+            left: 50% !important;
+            right: auto !important;
+            transform: translateX(-50%) !important;
+            font-size: 11px !important;
+            padding: 4px 10px !important;
+        }
+        body.device-mobile #trainingDummySwitchBox {
+            bottom: auto !important;
+            top: max(10px, env(safe-area-inset-top)) !important;
+            right: max(10px, env(safe-area-inset-right)) !important;
+            font-size: 11px !important;
+            padding: 7px 10px !important;
+        }
+        body.device-mobile #trainingPanelBtn {
+            bottom: auto !important;
+            top: max(48px, calc(env(safe-area-inset-top) + 42px)) !important;
+            right: max(10px, env(safe-area-inset-right)) !important;
+            font-size: 11px !important;
+            padding: 7px 10px !important;
+        }
+        body.device-mobile .hero-list-container {
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 24px;
+        }
+        body.device-mobile #menu {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-top: max(46px, env(safe-area-inset-top));
+            padding-bottom: max(20px, env(safe-area-inset-bottom));
+        }
+
+        /* === MOBA MOBILE CONTROLS OVERLAY === */
+        #mobileControlsOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 950;
+            pointer-events: none;
+            display: none;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        body.device-mobile #mobileControlsOverlay.mob-active {
+            display: block;
+        }
+
+        /* Left Hand Movement Joystick */
+        #mobMoveZone {
+            position: fixed;
+            left: max(16px, env(safe-area-inset-left));
+            bottom: max(18px, env(safe-area-inset-bottom));
+            width: 156px;
+            height: 156px;
+            pointer-events: auto;
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #mobMoveBase {
+            width: 124px;
+            height: 124px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(15, 23, 42, 0.32) 0%, rgba(15, 23, 42, 0.62) 100%);
+            border: 2.5px solid rgba(255, 255, 255, 0.28);
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(255, 255, 255, 0.08);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #mobMoveKnob {
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #fde68a 0%, #f97316 65%, #b91c1c 100%);
+            border: 2.5px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 4px 16px rgba(249, 115, 22, 0.65);
+            transform: translate(0px, 0px);
+            pointer-events: none;
+        }
+
+        /* Right Hand MOBA Action Arc */
+        #mobActionCluster {
+            position: fixed;
+            right: max(14px, env(safe-area-inset-right));
+            bottom: max(14px, env(safe-area-inset-bottom));
+            width: 240px;
+            height: 240px;
+            pointer-events: none;
+            touch-action: none;
+        }
+        .mob-btn {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: auto;
+            touch-action: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: #fff;
+            font-weight: 900;
+            user-select: none;
+            -webkit-user-select: none;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+            transition: transform 0.08s ease, box-shadow 0.12s ease;
+            overflow: visible;
+        }
+        .mob-btn.mob-pressed {
+            transform: scale(0.93);
+        }
+        .mob-btn-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .mob-btn-icon {
+            font-size: 23px;
+            line-height: 1;
+            z-index: 2;
+            pointer-events: none;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+        }
+        .mob-btn-key {
+            position: absolute;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            color: #fde68a;
+            font-size: 10px;
+            font-weight: 900;
+            padding: 1px 6px;
+            border-radius: 999px;
+            z-index: 5;
+            pointer-events: none;
+        }
+        .mob-cd-fill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 0%;
+            background: rgba(2, 6, 23, 0.76);
+            z-index: 3;
+            pointer-events: none;
+        }
+        .mob-cd-text {
+            position: absolute;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 2px 6px #000;
+            z-index: 4;
+            pointer-events: none;
+        }
+        .mob-charge-badge {
+            position: absolute;
+            top: -3px;
+            right: -3px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: #2563eb;
+            border: 1.5px solid #bfdbfe;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 900;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        /* Basic Attack (Bottom-Right Primary Anchor) */
+        #mobBtnBasic {
+            width: 84px;
+            height: 84px;
+            right: 8px;
+            bottom: 8px;
+            background: radial-gradient(circle at 35% 30%, #fb923c 0%, #dc2626 70%, #7f1d1d 100%);
+            border: 3px solid rgba(254, 240, 138, 0.92);
+            box-shadow: 0 0 22px rgba(239, 68, 68, 0.55), 0 6px 20px rgba(0, 0, 0, 0.6);
+        }
+        #mobBtnBasic.mob-autoaim-on {
+            border-color: #38bdf8;
+            box-shadow: 0 0 24px rgba(56, 189, 248, 0.85), 0 6px 20px rgba(0, 0, 0, 0.6);
+        }
+        #mobBtnBasic .mob-btn-icon {
+            font-size: 32px;
+        }
+        #mobAutoAimPill {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            color: #cbd5e1;
+            z-index: 6;
+            pointer-events: none;
+        }
+        #mobBtnBasic.mob-autoaim-on #mobAutoAimPill {
+            background: #0284c7;
+            border-color: #bae6fd;
+            color: #fff;
+        }
+
+        /* MOBA Arc: Q (Lower-Left), E (Upper-Left Diagonal), F (Top Ultimate), G (Outer-Left), R (Gear) */
+        #mobBtnQ {
+            width: 62px;
+            height: 62px;
+            right: 108px;
+            bottom: 14px;
+            background: radial-gradient(circle at 35% 30%, #0284c7 0%, #1e3a8a 100%);
+            border: 2.5px solid #7dd3fc;
+        }
+        #mobBtnE {
+            width: 62px;
+            height: 62px;
+            right: 92px;
+            bottom: 92px;
+            background: radial-gradient(circle at 35% 30%, #0ea5e9 0%, #1e40af 100%);
+            border: 2.5px solid #93c5fd;
+        }
+        #mobBtnF {
+            width: 68px;
+            height: 68px;
+            right: 14px;
+            bottom: 112px;
+            background: radial-gradient(circle at 35% 30%, #f59e0b 0%, #b45309 75%, #78350f 100%);
+            border: 3px solid #fde047;
+            box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), 0 6px 18px rgba(0, 0, 0, 0.55);
+        }
+        #mobBtnG {
+            width: 54px;
+            height: 54px;
+            right: 164px;
+            bottom: 72px;
+            background: radial-gradient(circle at 35% 30%, #9333ea 0%, #581c87 100%);
+            border: 2.5px solid #d8b4fe;
+            display: none;
+        }
+        #mobBtnR {
+            width: 48px;
+            height: 48px;
+            right: 104px;
+            bottom: 168px;
+            background: radial-gradient(circle at 35% 30%, #10b981 0%, #065f46 100%);
+            border: 2px solid #6ee7b7;
+        }
+        #mobBtnR .mob-btn-icon {
+            font-size: 19px;
+        }
+
+        /* Mini Aim Ring shown around held ability/basic button */
+        #mobAimRing {
+            position: fixed;
+            width: 112px;
+            height: 112px;
+            border-radius: 50%;
+            border: 2px dashed rgba(56, 189, 248, 0.85);
+            background: rgba(56, 189, 248, 0.10);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            display: none;
+            z-index: 955;
+        }
+        #mobAimRing.mob-cancel-hover {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.16);
+        }
+        #mobAimKnob {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 2px solid #fff;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.9);
+        }
+        #mobAimRing.mob-cancel-hover #mobAimKnob {
+            background: #ef4444;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.9);
+        }
+
+        /* Cancel Cast Zone (appears while holding an ability) */
+        #mobCancelZone {
+            position: fixed;
+            right: max(18px, env(safe-area-inset-right));
+            bottom: max(220px, calc(env(safe-area-inset-bottom) + 216px));
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 2px solid rgba(248, 113, 113, 0.75);
+            color: #fecaca;
+            font-size: 12px;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            pointer-events: none;
+            display: none;
+            z-index: 960;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        }
+        #mobCancelZone.mob-cancel-active {
+            background: #dc2626;
+            border-color: #fff;
+            color: #fff;
+            transform: scale(1.08);
+        }
+
+        /* Compact phone landscape scaling */
+        @media (max-height: 500px), (max-width: 720px) {
+            #mobMoveZone { width: 132px; height: 132px; }
+            #mobMoveBase { width: 104px; height: 104px; }
+            #mobMoveKnob { width: 44px; height: 44px; }
+            #mobActionCluster { transform: scale(0.86); transform-origin: bottom right; }
+            #mobCancelZone { bottom: max(190px, calc(env(safe-area-inset-bottom) + 186px)); }
+        }
+    </style>
 </head>
 <body>
+    <!-- Boot Loading Screen + PC / Mobile Device Selection -->
+    <div id="bootSplashOverlay">
+        <div class="boot-logo">ARENA OF DOOM</div>
+        <div class="boot-subtitle">Tactical Hero Arena</div>
+        <div id="bootLoadingStage">
+            <div class="boot-progress-track"><div id="bootProgressFill"></div></div>
+            <div class="boot-progress-meta">
+                <span id="bootStatusText">Loading Arena Engine...</span>
+                <span id="bootPercentText">0%</span>
+            </div>
+        </div>
+        <div id="bootDeviceStage">
+            <div class="device-prompt-title">Are you playing on PC or Mobile?</div>
+            <div class="device-prompt-desc">The game is 100% identical — we just optimize screen sizing, touch hitboxes, and controls for your device.</div>
+            <div class="device-choice-grid">
+                <button type="button" class="device-choice-card" id="choosePcBtn" onclick="window.setGameDeviceMode('pc')">
+                    <span class="device-rec-badge" id="recPcBadge">Recommended</span>
+                    <div class="device-choice-icon">🖥️</div>
+                    <div class="device-choice-name">PC / Laptop</div>
+                    <div class="device-choice-sub">Keyboard &amp; Mouse controls<br>WASD move • Mouse aim • Q / E / F / G / R</div>
+                </button>
+                <button type="button" class="device-choice-card" id="chooseMobileBtn" onclick="window.setGameDeviceMode('mobile')">
+                    <span class="device-rec-badge" id="recMobileBadge">Recommended</span>
+                    <div class="device-choice-icon">📱</div>
+                    <div class="device-choice-name">Mobile Device (Phone / Tablet)</div>
+                    <div class="device-choice-sub">MOBA Touch controls (iOS &amp; Android)<br>Left joystick • Ability arc • Hold to aim • Double-tap Auto Aim</div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <button type="button" id="deviceSwitchMenuBtn" onclick="window.reopenDeviceSelector()">🖥️ Mode: PC</button>
+
+    <!-- MOBA Mobile Controls Overlay (Active only in Mobile Mode during gameplay) -->
+    <div id="mobileControlsOverlay" aria-hidden="true">
+        <div id="mobMoveZone">
+            <div id="mobMoveBase">
+                <div id="mobMoveKnob"></div>
+            </div>
+        </div>
+
+        <div id="mobCancelZone">✕ RELEASE TO CANCEL</div>
+        <div id="mobAimRing"><div id="mobAimKnob"></div></div>
+
+        <div id="mobActionCluster">
+            <div class="mob-btn" id="mobBtnBasic" data-mob-slot="basic">
+                <div id="mobAutoAimPill">2x AUTO</div>
+                <div class="mob-btn-inner">
+                    <span class="mob-btn-icon">⚔️</span>
+                </div>
+            </div>
+            <div class="mob-btn" id="mobBtnQ" data-mob-slot="q">
+                <div class="mob-btn-inner">
+                    <span class="mob-btn-icon" id="mobIconQ">Q</span>
+                    <div class="mob-cd-fill" id="mobCdFillQ"></div>
+                    <div class="mob-cd-text" id="mobCdTextQ"></div>
+                </div>
+                <span class="mob-btn-key">Q</span>
+                <span class="mob-charge-badge" id="mobChargeQ"></span>
+            </div>
+            <div class="mob-btn" id="mobBtnE" data-mob-slot="e">
+                <div class="mob-btn-inner">
+                    <span class="mob-btn-icon" id="mobIconE">E</span>
+                    <div class="mob-cd-fill" id="mobCdFillE"></div>
+                    <div class="mob-cd-text" id="mobCdTextE"></div>
+                </div>
+                <span class="mob-btn-key">E</span>
+                <span class="mob-charge-badge" id="mobChargeE"></span>
+            </div>
+            <div class="mob-btn" id="mobBtnF" data-mob-slot="f">
+                <div class="mob-btn-inner">
+                    <span class="mob-btn-icon" id="mobIconF">ULT</span>
+                    <div class="mob-cd-fill" id="mobCdFillF"></div>
+                    <div class="mob-cd-text" id="mobCdTextF"></div>
+                </div>
+                <span class="mob-btn-key">F</span>
+                <span class="mob-charge-badge" id="mobChargeF"></span>
+            </div>
+            <div class="mob-btn" id="mobBtnG" data-mob-slot="g">
+                <div class="mob-btn-inner">
+                    <span class="mob-btn-icon" id="mobIconG">G</span>
+                    <div class="mob-cd-fill" id="mobCdFillG"></div>
+                    <div class="mob-cd-text" id="mobCdTextG"></div>
+                </div>
+                <span class="mob-btn-key">G</span>
+                <span class="mob-charge-badge" id="mobChargeG"></span>
+            </div>
+            <div class="mob-btn" id="mobBtnR" data-mob-slot="r">
+                <div class="mob-btn-inner">
+                    <span class="mob-btn-icon" id="mobIconR">💨</span>
+                    <div class="mob-cd-fill" id="mobCdFillR"></div>
+                    <div class="mob-cd-text" id="mobCdTextR"></div>
+                </div>
+                <span class="mob-btn-key">R</span>
+            </div>
+        </div>
+    </div>
     <canvas id="gameCanvas"></canvas>
     <!-- audio assets (public folder) -->
     <!-- audio elements removed - files dont exist -->
@@ -2853,7 +3535,7 @@
                 </div>
                 <!-- Ronald Demo Card (Unlocked via D+E+V+M+O+D) -->
                 <div class="hero-card dev-demo-card" id="card-ronald" onclick="selectHero('ronald')" style="display:none; background:linear-gradient(145deg,#064e3b,#7f1d1d); color:#fff; border-color:#ef4444;">
-                    <div class="hero-icon" style="background:linear-gradient(135deg,#16a34a,#dc2626); color:#fff;">⚽</div><h3 style="color:#4ade80;">RONALD</h3><p style="color:#fca5a5;">Tank/Trapper (DEMO)</p>
+                    <div class="hero-icon" style="background:linear-gradient(135deg,#16a34a,#dc2626); color:#fff;">⚽</div><h3 style="color:#4ade80;">RONALD</h3><p style="color:#fca5a5;">Trapper/Tank (DEMO)</p>
                     <div class="hero-stats">
                         <div class="ability-row"><span>Survival</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:80%; background:#4caf50;"></div></div></div>
                         <div class="ability-row"><span>Damage</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:70%; background:#e74c3c;"></div></div></div>
@@ -2935,6 +3617,25 @@
                         <p><strong>Q - Magical Spears:</strong> Fires magical spears dealing 1,120 damage to a single enemy; spreads to all enemies in range, losing 15% damage for each additional enemy. Applies 1 Time Mark stack. <em>(3s CD)</em></p>
                         <p><strong>E - Chrono Blink:</strong> Blinks forward and enhances basic attack spears for 3s (0.6s CD; hitting an enemy reduces F cooldown by 1s, non-stacking per swing). <em>(8s CD)</em></p>
                         <p><strong>F - Time Stasis:</strong> Stays immobile for 2.5s, freezing time for up to 2 closest nearby enemies/entities (cannot move, attack, recharge cooldowns, or be targeted). If Wayne survives, he returns to full HP, deals 250 true damage, and slows nearby enemies. <em>(36s CD)</em></p>
+                    </div>
+                </div>
+                <!-- Fung Demo Card (Unlocked via D+E+V+M+O+D) -->
+                <div class="hero-card dev-demo-card" id="card-fung" onclick="selectHero('fung')" style="display:none; background:linear-gradient(145deg,#1c1917,#7f1d1d); color:#fff; border-color:#f59e0b;">
+                    <div class="hero-icon" style="background:linear-gradient(135deg,#dc2626,#f59e0b); color:#fff;">🥋</div><h3 style="color:#fde68a;">FUNG</h3><p style="color:#fca5a5;">Tank/Assassin (DEMO)</p>
+                    <div class="hero-stats">
+                        <div class="ability-row"><span>Survival</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:80%; background:#4caf50;"></div></div></div>
+                        <div class="ability-row"><span>Damage</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:60%; background:#e74c3c;"></div></div></div>
+                        <div class="ability-row"><span>Agility</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:55%; background:#f1c40f;"></div></div></div>
+                        <div class="ability-row"><span>Speed</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:80%; background:#00bcd4;"></div></div></div>
+                        <div class="ability-row"><span>Difficulty</span><div class="stat-bar-bg"><div class="stat-bar-fill" style="width:35%; background:#9b59b6;"></div></div></div>
+                    </div>
+                    <button class="info-btn" onclick="event.stopPropagation(); toggleHeroInfo('fung')">Info</button>
+                    <div class="hero-description">
+                        <h4>Demo Hero — Fung (7,250 HP)</h4>
+                        <p><strong>Basic - Hard Kick / Flying Shoe:</strong> Short-range hard kick dealing 300 damage. If the kick misses all enemies, Fung launches his shoe straight forward for 100 ranged damage. <em>(1.5s CD)</em></p>
+                        <p><strong>Q - Spinkick:</strong> Spinkicks nearby enemies for 200 true damage and stuns them for 0.5s. Each enemy stunned reduces E cooldown by 1s and heals Fung for 200 HP. <em>(4s CD)</em></p>
+                        <p><strong>E - Chain Rush Kick:</strong> Rushes forward over a long range, dealing 900 damage and gradually slowing hit enemies, then chain-rushes to the closest nearby unhit enemy (up to 4 unique enemies max). If there is no chain, single-target damage is enhanced to 1,200. <em>(3s CD)</em></p>
+                        <p><strong>F - Unstoppable Focus:</strong> Cleanses and grants immunity to all negative effects for 5 seconds. <em>(20s CD)</em></p>
                     </div>
                 </div>
             </div>
@@ -3171,9 +3872,9 @@
         var camera = { x: 0, y: 0, zoom: 1 };
         var keys = { w: false, a: false, s: false, d: false, q: false, e: false, f: false, g: false, r: false };
         var mouse = { x: 0, y: 0, down: false };
-        window.SECRET_HERO_KEYS = new Set(['dayum', 'mecca', 'inou', 'branson', 'ronald', 'wayne']);
-        window.secretHeroesUnlocked = { dayum: false, mecca: false, inou: false, branson: false, ronald: false, wayne: false };
-        window.heroEnabled = { jeffrey: true, karen: true, dayum: false, mecca: false, inou: false, branson: false, ronald: false, wayne: false };
+        window.SECRET_HERO_KEYS = new Set(['dayum', 'mecca', 'inou', 'branson', 'ronald', 'wayne', 'fung']);
+        window.secretHeroesUnlocked = { dayum: false, mecca: false, inou: false, branson: false, ronald: false, wayne: false, fung: false };
+        window.heroEnabled = { jeffrey: true, karen: true, dayum: false, mecca: false, inou: false, branson: false, ronald: false, wayne: false, fung: false };
         window.isSecretHeroSelectable = function(heroKey) {
             const k = String(heroKey || '').toLowerCase().trim();
             if (!window.SECRET_HERO_KEYS || !window.SECRET_HERO_KEYS.has(k)) return true;
@@ -3203,6 +3904,13 @@
         }
 
         function getMouseWorldPosition() {
+            if (window.isMobileDeviceMode && typeof player !== 'undefined' && player && !player.dead && typeof window._mobileAimAngle === 'number') {
+                const aimDist = typeof window._mobileAimDist === 'number' ? window._mobileAimDist : 280;
+                return {
+                    x: Math.max(20, Math.min(WORLD_SIZE - 20, player.x + Math.cos(window._mobileAimAngle) * aimDist)),
+                    y: Math.max(20, Math.min(WORLD_SIZE - 20, player.y + Math.sin(window._mobileAimAngle) * aimDist))
+                };
+            }
             const zoom = (camera && camera.zoom) ? camera.zoom : 1;
             const mx = (mouse && typeof mouse.x === 'number') ? mouse.x : (CANVAS ? CANVAS.width / 2 : 0);
             const my = (mouse && typeof mouse.y === 'number') ? mouse.y : (CANVAS ? CANVAS.height / 2 : 0);
@@ -4917,7 +5625,7 @@
                 });
                 return;
             }
-            if (cname === 'MeccaPolygonAttackEffect' || cname === 'InouAirSliceEffect' || cname === 'RonaldPitchEffect' || cname === 'WayneChronoEffect') {
+            if (cname === 'MeccaPolygonAttackEffect' || cname === 'InouAirSliceEffect' || cname === 'RonaldPitchEffect' || cname === 'WayneChronoEffect' || cname === 'FungMartialEffect') {
                 queueOnlineFxEntry({
                     k: cname, t: targetArray,
                     kind: item.kind,
@@ -5390,6 +6098,11 @@
                     case 'WayneChronoEffect':
                         if (typeof WayneChronoEffect !== 'undefined') {
                             inst = new WayneChronoEffect(fx.kind || 'physical_spear', fxX, fxY, fx.angle || 0, fx.opts || {});
+                        }
+                        break;
+                    case 'FungMartialEffect':
+                        if (typeof FungMartialEffect !== 'undefined') {
+                            inst = new FungMartialEffect(fx.kind || 'hard_kick', fxX, fxY, fx.angle || 0, fx.opts || {});
                         }
                         break;
                     case 'WaveShockwave':
@@ -7491,7 +8204,7 @@
                         continue;
                     }
                     // skip non-targetable entities (realms, zone markers, etc.)
-                    if (e.isTargetable === false) continue;
+                    if (e.isTargetable === false || (e.debuffImmuneTimer && e.debuffImmuneTimer > 0) || (e.ccImmuneTimer && e.ccImmuneTimer > 0)) continue;
                     const ownerMcBy = this.owner && this.owner.mindControlledBy && !this.owner.mindControlledBy.dead ? this.owner.mindControlledBy : null;
                     if (ownerMcBy && e === ownerMcBy) continue;
                     const targetMcByOwner = !!(e.mindControlledBy && this.owner && e.mindControlledBy === this.owner);
@@ -37503,6 +38216,7 @@
             else if(selectedHeroType==='branson'){if(q)q.innerText='🎸';if(e)e.innerText='🎶';if(f)f.innerText='🎼';player=new Branson(WORLD_SIZE/2,WORLD_SIZE/2,true);}
             else if(selectedHeroType==='ronald'){if(q)q.innerText='⚽';if(e)e.innerText='⚡';if(f)f.innerText='🏟️';player=new Ronald(WORLD_SIZE/2,WORLD_SIZE/2,true);}
             else if(selectedHeroType==='wayne'){if(q)q.innerText='🔱';if(e)e.innerText='⚡';if(f)f.innerText='⏳';player=new Wayne(WORLD_SIZE/2,WORLD_SIZE/2,true);}
+            else if(selectedHeroType==='fung'){if(q)q.innerText='🌀';if(e)e.innerText='🦵';if(f)f.innerText='🛡️';player=new Fung(WORLD_SIZE/2,WORLD_SIZE/2,true);}
             else player=new Paul(WORLD_SIZE/2,WORLD_SIZE/2,true);
             entities.push(player);
             window._equipmentFFACoins=[]; window._equipFFACoinTimer=-3.0; window._trendingZones=[]; window._backupDriveMarkers=[];
@@ -38224,7 +38938,7 @@
             { key: 'trent', name: 'Trent' }, { key: 'guest', name: 'Guest' }, { key: 'jimeka', name: 'Jimeka' },
             { key: 'zeus', name: 'Zeus' }, { key: 'kujou', name: 'Kujou' }, { key: 'caskrice', name: 'Caskrice' },
             { key: 'karen', name: 'Karen' }, { key: 'jeffrey', name: 'Jeffrey' }, { key: 'cole', name: 'Cole' }, { key: 'rico', name: 'Rico' },
-            { key: 'mecca', name: '🔥 Mecca' }, { key: 'inou', name: '⚡ Inou' }, { key: 'branson', name: '🎸 Branson' }, { key: 'ronald', name: '⚽ Ronald' }, { key: 'wayne', name: '⏳ Wayne' }
+            { key: 'mecca', name: '🔥 Mecca' }, { key: 'inou', name: '⚡ Inou' }, { key: 'branson', name: '🎸 Branson' }, { key: 'ronald', name: '⚽ Ronald' }, { key: 'wayne', name: '⏳ Wayne' }, { key: 'fung', name: '🥋 Fung' }
         ];
 
         window.createTrainingDummy = function(mode, customSpawnX, customSpawnY) {
@@ -45743,7 +46457,7 @@
             }
         }
 
-        // SECRET HERO: RONALD - TANK/TRAPPER (Unlocked only by pressing R + O + N simultaneously)
+        // SECRET HERO: RONALD - TRAPPER/TANK (Unlocked only by pressing R + O + N simultaneously)
         class Ronald extends Entity {
             constructor(x, y, p) {
                 super(x, y, 22, p ? '#16a34a' : '#dc2626', 7750);
@@ -48374,6 +49088,554 @@
         }
 
         // SECRET HERO: MECCA - UNLEASHER/ATTACKER (Unlocked only by pressing M + E + C + A simultaneously)
+        // =========================================================================
+        // DEV MODE DEMO HERO: FUNG - TANK/ASSASSIN (7,250 HP)
+        // =========================================================================
+        class FungMartialEffect {
+            constructor(kind, x, y, angle = 0, opts = {}) {
+                this.kind = kind;
+                this.x = x;
+                this.y = y;
+                this.angle = angle;
+                this.opts = opts || {};
+                this.duration = opts.duration || 0.32;
+                this.life = this.duration;
+                this.del = false;
+            }
+            update(dt) {
+                this.life -= dt;
+                if (this.life <= 0) this.del = true;
+            }
+            draw(ctx) {
+                const t = Math.max(0, Math.min(1, 1 - this.life / Math.max(0.01, this.duration)));
+                const alpha = Math.max(0, 1 - t);
+                const sx = this.x - camera.x;
+                const sy = this.y - camera.y;
+                ctx.save();
+                if (this.kind === 'hard_kick') {
+                    ctx.translate(sx, sy);
+                    ctx.rotate(this.angle);
+                    const len = this.opts.range || 105;
+                    ctx.globalAlpha = alpha;
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 10 * (1 - t * 0.4);
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(14, 0);
+                    ctx.lineTo(len * (0.45 + 0.55 * t), 0);
+                    ctx.stroke();
+                    // Impact cone lines
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.arc(len * 0.72, 0, 26 + 18 * t, -0.85, 0.85);
+                    ctx.stroke();
+                } else if (this.kind === 'spinkick') {
+                    const rad = (this.opts.radius || 175) * (0.55 + 0.45 * Math.min(1, t * 1.4));
+                    ctx.globalAlpha = alpha * 0.9;
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 8 * (1 - t * 0.5);
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, rad, this.angle + t * Math.PI * 3.5, this.angle + t * Math.PI * 3.5 + Math.PI * 1.45);
+                    ctx.stroke();
+                    ctx.strokeStyle = '#dc2626';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, rad * 0.78, this.angle + t * Math.PI * 3.5 + Math.PI, this.angle + t * Math.PI * 3.5 + Math.PI * 2.2);
+                    ctx.stroke();
+                } else if (this.kind === 'rush_trail') {
+                    const ex = (this.opts.ex !== undefined ? this.opts.ex : this.x) - camera.x;
+                    const ey = (this.opts.ey !== undefined ? this.opts.ey : this.y) - camera.y;
+                    ctx.globalAlpha = alpha * 0.9;
+                    ctx.strokeStyle = '#dc2626';
+                    ctx.lineWidth = 14 * (1 - t * 0.5);
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(sx, sy);
+                    ctx.lineTo(ex, ey);
+                    ctx.stroke();
+                    ctx.strokeStyle = '#fde68a';
+                    ctx.lineWidth = 5 * (1 - t * 0.5);
+                    ctx.beginPath();
+                    ctx.moveTo(sx, sy);
+                    ctx.lineTo(ex, ey);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        class FungShoeProjectile {
+            constructor(owner, x, y, angle) {
+                this.owner = owner;
+                this.team = owner ? owner.team : undefined;
+                this.x = x;
+                this.y = y;
+                this.startX = x;
+                this.startY = y;
+                this.angle = angle;
+                this.speed = 780;
+                this.maxRange = 560;
+                this.damage = 100;
+                this.radius = 12;
+                this.spin = 0;
+                this.del = false;
+                this.color = '#f59e0b';
+            }
+            update(dt) {
+                if (this.del) return;
+                const step = this.speed * dt;
+                this.x += Math.cos(this.angle) * step;
+                this.y += Math.sin(this.angle) * step;
+                this.spin += dt * 16;
+
+                if (Math.hypot(this.x - this.startX, this.y - this.startY) >= this.maxRange ||
+                    this.x < 10 || this.x > WORLD_SIZE - 10 || this.y < 10 || this.y > WORLD_SIZE - 10) {
+                    this.del = true;
+                    return;
+                }
+
+                // Stop on map walls if helper exists
+                if (typeof isPointBlockedByWall === 'function' && isPointBlockedByWall(this.x, this.y, 6)) {
+                    this.del = true;
+                    return;
+                }
+
+                for (let e of entities) {
+                    if (!e || e === this.owner || e.dead || e.del || !(e instanceof Entity)) continue;
+                    const eTeam = e.team !== undefined ? e.team : (e.owner ? e.owner.team : undefined);
+                    if (eTeam !== undefined && this.team !== undefined && eTeam === this.team) continue;
+                    if (e.isTargetable === false || (e.timeStoppedTimer && e.timeStoppedTimer > 0)) continue;
+                    if (Math.hypot(e.x - this.x, e.y - this.y) <= (e.radius || 20) + this.radius) {
+                        e.takeDamage(this.damage, this.owner);
+                        for (let i = 0; i < 6; i++) {
+                            particles.push(new Particle(e.x, e.y, i % 2 === 0 ? '#f59e0b' : '#ef4444', 3.5, 0.3));
+                        }
+                        this.del = true;
+                        return;
+                    }
+                }
+            }
+            draw(ctx) {
+                const sx = this.x - camera.x;
+                const sy = this.y - camera.y;
+                ctx.save();
+                ctx.translate(sx, sy);
+                ctx.rotate(this.spin);
+                // Crisp martial-arts shoe silhouette
+                ctx.fillStyle = '#1c1917';
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-11, -5, 22, 10, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-9, 3, 18, 2.5);
+                ctx.restore();
+            }
+        }
+
+        class Fung extends Entity {
+            constructor(x, y, p = false) {
+                super(x, y, 21, p ? '#dc2626' : '#991b1b', 7250);
+                this.isPlayer = p;
+                this.countsAsFFAHero = true;
+                this.heroType = 'fung';
+                this.name = p ? 'Player (Fung)' : 'Enemy Fung';
+                this.currentSkin = 'default';
+                this.skinIcon = null;
+                this.baseSpd = 255;
+                this.speed = this.baseSpd;
+                this.basicCD = 0;
+                this.qCD = 0;
+                this.eCD = 0;
+                this.fCD = 0;
+                this.rCD = 0;
+
+                // E Chain Rush state
+                this.eRushing = false;
+                this.eRushTimer = 0;
+                this.eRushDuration = 0.16;
+                this.eRushStartX = x;
+                this.eRushStartY = y;
+                this.eRushTargetX = x;
+                this.eRushTargetY = y;
+                this.eRushLockedEnemy = null;
+                this.eHitSet = new Set();
+                this.eChainCount = 0;
+                this.eMaxChains = 4;
+
+                // F Unstoppable Focus (5s stun & freeze immunity)
+                this.ccImmuneTimer = 0;
+            }
+
+            applyStatus(type, value, src) {
+                if (this.ccImmuneTimer > 0 || this.debuffImmuneTimer > 0) {
+                    const positiveTypes = new Set(['speed', 'speedster', 'shield', 'heal', 'rage', 'buff', 'resistance', 'invis', 'invisible']);
+                    if (!positiveTypes.has(String(type || '').toLowerCase())) {
+                        return;
+                    }
+                }
+                return super.applyStatus(type, value, src);
+            }
+
+            cleanseNegativeEffects() {
+                this.stunTimer = 0;
+                this.freezeTimer = 0;
+                this.slowTimer = 0;
+                this.slowMultiplier = 1.0;
+                this._fungGradualSlowTimer = 0;
+                this.injuredTimer = 0;
+                this.afraidTimer = 0;
+                this.ankleBreakTimer = 0;
+                this.movementLockdownTimer = 0;
+                this.attackLockoutTimer = 0;
+                this.terrifedTimer = 0;
+                this.hallucinationTimer = 0;
+                this.burnTimer = 0;
+                this.poisonTimer = 0;
+                this.bleedTimer = 0;
+                this.defDebuff = 0;
+                this.enhancedKBTimer = 0;
+                this.noobSlowTimer = 0;
+                this.terminatorSlowTimer = 0;
+                this.kbx = 0;
+                this.kby = 0;
+                this.knockbackDuration = 0;
+            }
+
+            getEffectiveSpeed() {
+                if (this.enhancedKBTimer > 0 || (this.movementLockdownTimer && this.movementLockdownTimer > 0) || (this.fightingTimer && this.fightingTimer > 0)) return 0;
+                let s = this.speed;
+                if (this.slowTimer > 0) s *= (this.slowMultiplier || 0.6);
+                if (this.speedsterTimer > 0) s *= 1.5;
+                if (this.witherBuff && this.witherBuffTimer > 0) s *= 1.25;
+                return s;
+            }
+
+            applyFungGradualSlow(tgt) {
+                if (!tgt || tgt.dead) return;
+                tgt._fungGradualSlowTimer = 2.4;
+                tgt._fungGradualSlowMax = 2.4;
+                tgt.slowTimer = Math.max(tgt.slowTimer || 0, 2.4);
+                tgt.slowMultiplier = Math.min(tgt.slowMultiplier || 1.0, 0.90);
+                if (typeof safeApplyStatus === 'function') {
+                    safeApplyStatus(tgt, 'slow', 2.4, this);
+                }
+            }
+
+            findNextChainTarget() {
+                if (this.eChainCount >= this.eMaxChains) return null;
+                let best = null;
+                let bestD = 340;
+                for (let e of entities) {
+                    if (!e || e === this || e.dead || e.del || !(e instanceof Entity)) continue;
+                    const eTeam = e.team !== undefined ? e.team : (e.owner ? e.owner.team : undefined);
+                    if (eTeam !== undefined && this.team !== undefined && eTeam === this.team) continue;
+                    if (e.isTargetable === false || (e.timeStoppedTimer && e.timeStoppedTimer > 0)) continue;
+                    if (typeof e.isVisibleTo === 'function' && !e.isVisibleTo(this)) continue;
+                    if (this.eHitSet.has(e)) continue;
+                    const d = Math.hypot(e.x - this.x, e.y - this.y);
+                    if (d <= bestD + (e.radius || 20)) {
+                        bestD = d;
+                        best = e;
+                    }
+                }
+                return best;
+            }
+
+            startRushSegment(tx, ty, lockedEnemy = null) {
+                this.eRushing = true;
+                this.eRushStartX = this.x;
+                this.eRushStartY = this.y;
+                this.eRushTargetX = Math.max(25, Math.min(WORLD_SIZE - 25, tx));
+                this.eRushTargetY = Math.max(25, Math.min(WORLD_SIZE - 25, ty));
+                this.eRushLockedEnemy = lockedEnemy;
+                const segDist = Math.hypot(this.eRushTargetX - this.x, this.eRushTargetY - this.y);
+                this.eRushDuration = Math.max(0.09, Math.min(0.18, segDist / 2200));
+                this.eRushTimer = this.eRushDuration;
+                this.angle = Math.atan2(this.eRushTargetY - this.y, this.eRushTargetX - this.x);
+                visualEffects.push(new FungMartialEffect('rush_trail', this.eRushStartX, this.eRushStartY, this.angle, {
+                    ex: this.eRushTargetX,
+                    ey: this.eRushTargetY,
+                    chainIdx: this.eChainCount,
+                    duration: 0.30
+                }));
+            }
+
+            hitRushEnemy(tgt) {
+                if (!tgt || tgt.dead || this.eHitSet.has(tgt) || this.eChainCount >= this.eMaxChains) return null;
+                this.eHitSet.add(tgt);
+                this.eChainCount += 1;
+
+                // Determine if a chain target exists before dealing damage:
+                // If this is the 1st hit and there is NO chain target, enhance single-target damage to 1,200!
+                // Otherwise deal 900 damage per chained target.
+                const nextTgt = (this.eChainCount < this.eMaxChains) ? this.findNextChainTarget() : null;
+                const isEnhancedSingle = (this.eChainCount === 1 && !nextTgt);
+                const dmg = isEnhancedSingle ? 1200 : 900;
+
+                tgt.takeDamage(dmg, this);
+                this.applyFungGradualSlow(tgt);
+                effectsAdd(new ImpactFlash(tgt.x, tgt.y, this.angle, isEnhancedSingle ? 125 : 95, 0.26, isEnhancedSingle ? '#fde047' : '#f59e0b'));
+                for (let i = 0; i < (isEnhancedSingle ? 14 : 10); i++) {
+                    particles.push(new Particle(tgt.x, tgt.y, i % 2 === 0 ? (isEnhancedSingle ? '#fde047' : '#dc2626') : '#fde68a', 4, 0.38));
+                }
+                if (this.isPlayer) screenShake(isEnhancedSingle ? 8 : 5);
+                return { nextTgt, isEnhancedSingle };
+            }
+
+            update(dt) {
+                if (this.dead) return;
+                this.updateCommon(dt);
+
+                if (this.basicCD > 0) this.basicCD = Math.max(0, this.basicCD - dt);
+                if (this.qCD > 0) this.qCD = Math.max(0, this.qCD - dt);
+                if (this.eCD > 0) this.eCD = Math.max(0, this.eCD - dt);
+                if (this.fCD > 0) this.fCD = Math.max(0, this.fCD - dt);
+                if (this.rCD > 0) this.rCD = Math.max(0, this.rCD - dt);
+
+                if (this.ccImmuneTimer > 0) {
+                    this.ccImmuneTimer = Math.max(0, this.ccImmuneTimer - dt);
+                    this.debuffImmuneTimer = Math.max(this.debuffImmuneTimer || 0, this.ccImmuneTimer);
+                    this.cleanseNegativeEffects();
+                }
+
+                // Allow player to pop F even while under CC/negative effects to cleanse & become immune immediately
+                if (this.isPlayer && keys.f && this.fCD <= 0 && !this._fWas) {
+                    this.abilityF();
+                    this._fWas = true;
+                }
+
+                if (this.eRushing) {
+                    // Track moving locked enemy during chain rush
+                    if (this.eRushLockedEnemy && !this.eRushLockedEnemy.dead && !this.eRushLockedEnemy.del) {
+                        this.eRushTargetX = Math.max(25, Math.min(WORLD_SIZE - 25, this.eRushLockedEnemy.x));
+                        this.eRushTargetY = Math.max(25, Math.min(WORLD_SIZE - 25, this.eRushLockedEnemy.y));
+                    }
+                    this.eRushTimer = Math.max(0, this.eRushTimer - dt);
+                    const p = 1 - (this.eRushTimer / Math.max(0.01, this.eRushDuration));
+                    this.x = this.eRushStartX + (this.eRushTargetX - this.eRushStartX) * p;
+                    this.y = this.eRushStartY + (this.eRushTargetY - this.eRushStartY) * p;
+
+                    // Check collision with unhit enemies along the rush
+                    let hitRes = null;
+                    for (let e of entities) {
+                        if (this.eChainCount >= this.eMaxChains) break;
+                        if (!e || e === this || e.dead || e.del || !(e instanceof Entity)) continue;
+                        const eTeam = e.team !== undefined ? e.team : (e.owner ? e.owner.team : undefined);
+                        if (eTeam !== undefined && this.team !== undefined && eTeam === this.team) continue;
+                        if (e.isTargetable === false || (e.timeStoppedTimer && e.timeStoppedTimer > 0)) continue;
+                        if (this.eHitSet.has(e)) continue;
+                        if (Math.hypot(e.x - this.x, e.y - this.y) <= (e.radius || 20) + this.radius + 18) {
+                            hitRes = this.hitRushEnemy(e);
+                            if (hitRes) break;
+                        }
+                    }
+
+                    // If we hit a target OR finished the current rush segment, chain to next target if available
+                    if (hitRes || this.eRushTimer <= 0) {
+                        if (!hitRes && this.eRushLockedEnemy && !this.eHitSet.has(this.eRushLockedEnemy) && !this.eRushLockedEnemy.dead && Math.hypot(this.eRushLockedEnemy.x - this.x, this.eRushLockedEnemy.y - this.y) <= 65) {
+                            hitRes = this.hitRushEnemy(this.eRushLockedEnemy);
+                        }
+                        const nextTgt = (hitRes && hitRes.nextTgt) ? hitRes.nextTgt : ((this.eChainCount > 0 && this.eChainCount < this.eMaxChains) ? this.findNextChainTarget() : null);
+                        if (nextTgt) {
+                            this.startRushSegment(nextTgt.x, nextTgt.y, nextTgt);
+                            if (this.isPlayer) updateHUD(this);
+                            return;
+                        }
+                        this.eRushing = false;
+                        this.eRushLockedEnemy = null;
+                    }
+                    if (this.isPlayer) updateHUD(this);
+                    return;
+                }
+
+                if (this.stunTimer > 0 || this.freezeTimer > 0) {
+                    if (this.isPlayer) updateHUD(this);
+                    return;
+                }
+
+                let spd = this.getEffectiveSpeed();
+                if (this.isPlayer) {
+                    this.input(dt, spd);
+                    updateHUD(this);
+                } else {
+                    this.ai(dt, spd);
+                }
+            }
+
+            input(dt, spd) {
+                let dx = 0, dy = 0;
+                if (keys.w) dy--;
+                if (keys.s) dy++;
+                if (keys.a) dx--;
+                if (keys.d) dx++;
+                if (dx || dy) {
+                    let m = new Vector2(dx, dy).norm().mult(spd * dt);
+                    this.x = Math.max(20, Math.min(WORLD_SIZE - 20, this.x + m.x));
+                    this.y = Math.max(20, Math.min(WORLD_SIZE - 20, this.y + m.y));
+                }
+                this.angle = getMouseAimAngle(this.x, this.y);
+                if (mouse.down && this.basicCD <= 0) this.basicAtk();
+                if (keys.q && this.qCD <= 0 && !this._qWas) this.abilityQ();
+                if (keys.e && this.eCD <= 0 && !this._eWas) this.abilityE();
+                if (keys.f && this.fCD <= 0 && !this._fWas) this.abilityF();
+                if (keys.r && this.rCD <= 0 && !this._rWas) this.useGear();
+                this._qWas = !!keys.q;
+                this._eWas = !!keys.e;
+                this._fWas = !!keys.f;
+                this._rWas = !!keys.r;
+            }
+
+            // Basic Attack (1.5s CD): Short-range hard kick (300 dmg); if it misses all enemies, launches shoe straight ahead (100 dmg)
+            basicAtk() {
+                this.revealTimer = 0.5;
+                this.basicCD = 1.5;
+                const kickRange = 105;
+                const halfWidth = 36;
+                const cosA = Math.cos(this.angle), sinA = Math.sin(this.angle);
+
+                visualEffects.push(new FungMartialEffect('hard_kick', this.x, this.y, this.angle, { range: kickRange, duration: 0.24 }));
+
+                let hitAny = false;
+                for (let e of entities) {
+                    if (!e || e === this || e.dead || e.del || !(e instanceof Entity)) continue;
+                    const eTeam = e.team !== undefined ? e.team : (e.owner ? e.owner.team : undefined);
+                    if (eTeam !== undefined && this.team !== undefined && eTeam === this.team) continue;
+                    if (e.isTargetable === false || (e.timeStoppedTimer && e.timeStoppedTimer > 0)) continue;
+                    const dx = e.x - this.x, dy = e.y - this.y;
+                    const fwd = dx * cosA + dy * sinA;
+                    const lat = Math.abs(-dx * sinA + dy * cosA);
+                    if (fwd >= -10 && fwd <= kickRange + (e.radius || 20) && lat <= halfWidth + (e.radius || 20)) {
+                        e.takeDamage(300, this);
+                        hitAny = true;
+                        for (let i = 0; i < 8; i++) {
+                            particles.push(new Particle(e.x, e.y, i % 2 === 0 ? '#f59e0b' : '#dc2626', 4, 0.34));
+                        }
+                    }
+                }
+
+                // Missed all enemies -> kick shoe straight forward (linear, not an arc) for 100 ranged damage!
+                if (!hitAny) {
+                    const sx = this.x + cosA * (this.radius + 10);
+                    const sy = this.y + sinA * (this.radius + 10);
+                    const shoe = new FungShoeProjectile(this, sx, sy, this.angle);
+                    if (Array.isArray(window.projectiles)) {
+                        window.projectiles.push(shoe);
+                    }
+                }
+            }
+
+            // Q Ability (4s CD): Spinkick — 200 true damage + 0.5s stun; each enemy stunned reduces E CD by 1s
+            abilityQ() {
+                this.revealTimer = 0.6;
+                this.qCD = 4.0;
+                const radius = 175;
+                visualEffects.push(new FungMartialEffect('spinkick', this.x, this.y, this.angle, { radius, duration: 0.34 }));
+
+                let stunnedCount = 0;
+                for (let e of entities) {
+                    if (!e || e === this || e.dead || e.del || !(e instanceof Entity)) continue;
+                    const eTeam = e.team !== undefined ? e.team : (e.owner ? e.owner.team : undefined);
+                    if (eTeam !== undefined && this.team !== undefined && eTeam === this.team) continue;
+                    if (e.isTargetable === false || (e.timeStoppedTimer && e.timeStoppedTimer > 0)) continue;
+                    if (Math.hypot(e.x - this.x, e.y - this.y) <= radius + (e.radius || 20)) {
+                        e.takeDamage(200, this, { isTrue: true, trueDamage: true });
+                        const wasImmune = (e.ccImmuneTimer && e.ccImmuneTimer > 0) || (e.immuneTimer && e.immuneTimer > 0);
+                        if (!wasImmune) {
+                            e.stunTimer = Math.max(e.stunTimer || 0, 0.5);
+                            if (typeof safeApplyStatus === 'function') safeApplyStatus(e, 'stun', 0.5, this);
+                            stunnedCount++;
+                        }
+                        for (let i = 0; i < 7; i++) {
+                            particles.push(new Particle(e.x, e.y, '#f59e0b', 3.5, 0.35));
+                        }
+                    }
+                }
+                if (stunnedCount > 0) {
+                    if (this.eCD > 0) {
+                        this.eCD = Math.max(0, this.eCD - stunnedCount * 1.0);
+                    }
+                    const healAmt = stunnedCount * 200;
+                    this.hp = Math.min(this.maxHp, this.hp + healAmt);
+                    for (let i = 0; i < 8; i++) {
+                        particles.push(new Particle(this.x + (Math.random() - 0.5) * 28, this.y + (Math.random() - 0.5) * 28, '#4ade80', 3.5, 0.42));
+                    }
+                }
+                if (this.isPlayer) screenShake(stunnedCount > 0 ? 6 : 3);
+            }
+
+            // E Ability (3s CD): Long Chain Rush Kick — 850 dmg + gradual slow, chains up to 4 unique enemies
+            abilityE() {
+                if (this.eRushing) return;
+                this.revealTimer = 0.6;
+                this.eCD = 3.0;
+                this.eHitSet = new Set();
+                this.eChainCount = 0;
+                const rushRange = 420;
+                const tx = this.x + Math.cos(this.angle) * rushRange;
+                const ty = this.y + Math.sin(this.angle) * rushRange;
+                this.startRushSegment(tx, ty, null);
+            }
+
+            // F Ability (20s CD): Unstoppable Focus — immune to ALL negative effects for 5s
+            abilityF() {
+                this.revealTimer = 0.5;
+                this.fCD = 20.0;
+                this.ccImmuneTimer = 5.0;
+                this.debuffImmuneTimer = Math.max(this.debuffImmuneTimer || 0, 5.0);
+                this.cleanseNegativeEffects();
+                effectsAdd(new AuraRing(this.x, this.y, 88, 0.45, '#f59e0b', 10));
+                if (this.isPlayer) addKillMsg('🛡️ Unstoppable Focus! Immune to All Negative Effects (5s)');
+            }
+
+            ai(dt, spd) {
+                if (this.handleSafeZone(dt)) return;
+                const t = this.findTarget();
+                if (!t) { this.wander(dt, spd); return; }
+                const dx = t.x - this.x, dy = t.y - this.y;
+                const d = Math.hypot(dx, dy);
+                this.angle = Math.atan2(dy, dx);
+                if (d > 90) {
+                    this.x += Math.cos(this.angle) * spd * dt;
+                    this.y += Math.sin(this.angle) * spd * dt;
+                }
+                if (this.fCD <= 0 && d < 320 && this.hp < this.maxHp * 0.75) this.abilityF();
+                if (this.eCD <= 0 && d <= 410 && d > 85) this.abilityE();
+                if (this.qCD <= 0 && d <= 170) this.abilityQ();
+                if (this.basicCD <= 0 && d <= 480) this.basicAtk();
+            }
+
+            draw(ctx) {
+                const sx = this.x - camera.x;
+                const sy = this.y - camera.y;
+                if (this.ccImmuneTimer > 0) {
+                    ctx.save();
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, this.radius + 11, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                super.draw(ctx);
+                // Martial headband accent
+                ctx.save();
+                ctx.translate(sx, sy);
+                ctx.rotate(this.angle);
+                ctx.strokeStyle = '#fde68a';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius - 4, -0.7, 0.7);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
         class Mecca extends Entity {
             constructor(x, y, p) {
                 super(x, y, 21, p ? '#ff6b00' : '#e85d04', 5200);
@@ -51484,6 +52746,10 @@
                 if(q) q.innerText = '🔱';
                 if(e) e.innerText = '⚡';
                 if(f) f.innerText = '⏳';
+            } else if (typeof Fung !== 'undefined' && p instanceof Fung) {
+                if(q) q.innerText = '🌀';
+                if(e) e.innerText = '🦵';
+                if(f) f.innerText = '🛡️';
             }
         }
 
@@ -51689,6 +52955,7 @@
             else if(typeof Branson !== 'undefined' && p instanceof Branson){c1=p.qCD;m1=3;c2=p.eCD;m2=9;c3=p.fCD;m3=22;c4=0;m4=1;}
             else if(typeof Ronald !== 'undefined' && p instanceof Ronald){c1=p.hasBall?0:1;m1=1;c2=p.eCD;m2=3;c3=p.fCD;m3=19;c4=0;m4=1;}
             else if(typeof Wayne !== 'undefined' && p instanceof Wayne){c1=p.qCD;m1=3;c2=p.eCD;m2=8;c3=p.fCD;m3=36;c4=0;m4=1;}
+            else if(typeof Fung !== 'undefined' && p instanceof Fung){c1=p.qCD;m1=4;c2=p.eCD;m2=3;c3=p.fCD;m3=20;c4=0;m4=1;}
             else{c1=0;m1=1;c2=0;m2=1;c3=0;m3=1;c4=0;m4=1;}
             if(p instanceof Melvin) {
                 document.getElementById('eCharge').style.display = 'block';
@@ -54079,6 +55346,10 @@
                                 CTX.fillText(`+${Math.floor(player.recordedDamage)}`, screenX, screenY);
                             }
                         }
+                    }
+
+                    if (typeof window.drawMobileAimIndicators === 'function') {
+                        window.drawMobileAimIndicators(CTX);
                     }
 
                     // restore canvas transform so HUD/UI draws at screen resolution
@@ -57399,7 +58670,7 @@
                 }
                 const modeTitle = document.getElementById('modeTitle');
                 if (modeTitle) {
-                    modeTitle.innerHTML = '⚽ SECRET HERO SELECTED: <span style="color:#facc15;">RONALD</span> (Tank/Trapper) ⚽';
+                    modeTitle.innerHTML = '⚽ SECRET HERO SELECTED: <span style="color:#facc15;">RONALD</span> (Trapper/Tank) ⚽';
                 }
                 let toast = document.getElementById('meccaSecretToast');
                 if (!toast) {
@@ -57409,7 +58680,7 @@
                     document.body.appendChild(toast);
                 }
                 toast.style.borderColor = '#facc15';
-                toast.innerHTML = '⚽ <span style="color:#4ade80;">SECRET HERO UNLOCKED:</span> <span style="color:#facc15;">RONALD</span> (Tank/Trapper) SELECTED! ⚽';
+                toast.innerHTML = '⚽ <span style="color:#4ade80;">SECRET HERO UNLOCKED:</span> <span style="color:#facc15;">RONALD</span> (Trapper/Tank) SELECTED! ⚽';
                 toast.style.opacity = '1';
                 toast.style.display = 'block';
                 clearTimeout(window._meccaToastTimer);
@@ -57429,7 +58700,7 @@
                 window._devModeUnlocked = true;
                 window.secretHeroesUnlocked = window.secretHeroesUnlocked || {};
                 window.heroEnabled = window.heroEnabled || {};
-                for (const hk of ['inou', 'ronald', 'branson', 'mecca', 'wayne']) {
+                for (const hk of ['inou', 'ronald', 'branson', 'mecca', 'wayne', 'fung']) {
                     window.secretHeroesUnlocked[hk] = true;
                     window.heroEnabled[hk] = true;
                     const card = document.getElementById('card-' + hk);
@@ -57449,7 +58720,7 @@
                     document.body.appendChild(toast);
                 }
                 toast.style.borderColor = '#38bdf8';
-                toast.innerHTML = '🛠️ <span style="color:#38bdf8;">DEV MODE UNLOCKED!</span> Demo Heroes (Inou, Ronald, Branson, Mecca, Wayne) & Modes (Solo Levelling, Equipment FFA) Ready!';
+                toast.innerHTML = '🛠️ <span style="color:#38bdf8;">DEV MODE UNLOCKED!</span> Demo Heroes (Inou, Ronald, Branson, Mecca, Wayne, Fung) & Modes (Solo Levelling, Equipment FFA) Ready!';
                 toast.style.opacity = '1';
                 toast.style.display = 'block';
                 clearTimeout(window._meccaToastTimer);
@@ -59118,6 +60389,7 @@
                         branson: '#ec4899',
                         ronald: '#16a34a',
                         wayne: '#0284c7',
+                        fung: '#dc2626',
                         guest: '#8B4513',
                         jimeka: '#FF1493',
                         dayum: '#000000',
@@ -59199,6 +60471,7 @@
                         branson: '#db2777',
                         ronald: '#dc2626',
                         wayne: '#1d4ed8',
+                        fung: '#991b1b',
                         guest: '#654321',
                         jimeka: '#8B008B',
                         dayum: '#000000',
@@ -59236,7 +60509,7 @@
                 bountyhunter: 26, karen: 20, caskrice: 20, jeffrey: 13, don: 20, monza: 20, christian: 24,
                 faik: 22, fletcher: 20, darrick: 20, twins: 22, trent: 22, guest: 20, jimeka: 25,
                 dayum: 30, ash: 19, zappa: 18, cyrus: 18, ambrose: 20, austin: 20, winston: 16,
-                amir: 18, steven: 20, cole: 20, rico: 20, mecca: 21, inou: 18, branson: 19, ronald: 22, wayne: 22
+                amir: 18, steven: 20, cole: 20, rico: 20, mecca: 21, inou: 18, branson: 19, ronald: 22, wayne: 22, fung: 21
             };
             return manual[String(heroType).toLowerCase()] || 20;
         }
@@ -59597,6 +60870,7 @@
             else if(heroType==='branson')player=new Branson(playerData.x,playerData.y,true);
             else if(heroType==='ronald')player=new Ronald(playerData.x,playerData.y,true);
             else if(heroType==='wayne')player=new Wayne(playerData.x,playerData.y,true);
+            else if(heroType==='fung')player=new Fung(playerData.x,playerData.y,true);
             else player=new Paul(playerData.x,playerData.y,true);
             
             // Set socketId for damage reporting and distinct local team (1) so all enemy proxies (team >= 2) always collide
@@ -59910,6 +61184,7 @@
                 'branson': typeof Branson !== 'undefined' ? Branson : null,
                 'ronald': typeof Ronald !== 'undefined' ? Ronald : null,
                 'wayne': typeof Wayne !== 'undefined' ? Wayne : null,
+                'fung': typeof Fung !== 'undefined' ? Fung : null,
                 'lune': typeof Lune !== 'undefined' ? Lune : null,
                 'everdawn': typeof Everdawn !== 'undefined' ? Everdawn : null,
                 'gormo': typeof Gormo !== 'undefined' ? Gormo : null,
@@ -63210,6 +64485,7 @@
                 else if(heroType==='branson')player=new Branson(playerData.x,playerData.y,true);
             else if(heroType==='ronald')player=new Ronald(playerData.x,playerData.y,true);
             else if(heroType==='wayne')player=new Wayne(playerData.x,playerData.y,true);
+            else if(heroType==='fung')player=new Fung(playerData.x,playerData.y,true);
                 else if(heroType==='everdawn')player=new Everdawn(playerData.x,playerData.y,true);
                 else player=new Paul(playerData.x,playerData.y,true);
 
@@ -63452,6 +64728,7 @@
             else if (selectedHeroType === 'branson') { if (q) q.innerText = '🎸'; if (e) e.innerText = '🎶'; if (f) f.innerText = '🎼'; player = new Branson(750, 750, true); }
             else if (selectedHeroType === 'ronald') { if (q) q.innerText = '⚽'; if (e) e.innerText = '⚡'; if (f) f.innerText = '🏟️'; player = new Ronald(750, 750, true); }
             else if (selectedHeroType === 'wayne') { if (q) q.innerText = '🔱'; if (e) e.innerText = '⚡'; if (f) f.innerText = '⏳'; player = new Wayne(750, 750, true); }
+            else if (selectedHeroType === 'fung') { if (q) q.innerText = '🌀'; if (e) e.innerText = '🦵'; if (f) f.innerText = '🛡️'; player = new Fung(750, 750, true); }
             else if (selectedHeroType === 'everdawn') { if (q) q.innerText = '✨'; if (e) e.innerText = '🪞'; if (f) f.innerText = '⛓️'; if (g) g.innerText = '🔮'; player = new Everdawn(750, 750, true); }
             else player = new Paul(750, 750, true);
             
@@ -67737,6 +69014,13 @@ if (typeof module !== 'undefined' && module.exports) {
                             this.y = Math.max(20, Math.min(WORLD_SIZE - 20, this.y + Math.sin(awayAngle) * fleeSpd * dt));
                         }
                     }
+                    if (this._fungGradualSlowTimer && this._fungGradualSlowTimer > 0) {
+                        this._fungGradualSlowTimer = Math.max(0, this._fungGradualSlowTimer - dt);
+                        const maxD = Math.max(0.1, this._fungGradualSlowMax || 2.4);
+                        const prog = 1 - (this._fungGradualSlowTimer / maxD);
+                        this.slowTimer = Math.max(this.slowTimer || 0, this._fungGradualSlowTimer);
+                        this.slowMultiplier = 0.90 - 0.45 * prog; // Gradually slows from 90% speed down to 45% speed
+                    }
                     if (this.timeStoppedTimer && this.timeStoppedTimer > 0) {
                         this.timeStoppedTimer = Math.max(0, this.timeStoppedTimer - dt);
                         this.attackLockoutTimer = Math.max(this.attackLockoutTimer || 0, 0.12);
@@ -67957,5 +69241,625 @@ if (typeof module !== 'undefined' && module.exports) {
          This is your warning zone. Make changes properly to the three locations.
     -->
     
-    </body>
+    
+    <script id="bootAndMobileController">
+    (function initBootAndMobileSystem() {
+        window.isMobileDeviceMode = false;
+        window._mobileAimAngle = 0;
+        window._mobileAimDist = 280;
+        window._mobileActiveAim = null; // { slot, angle, distRatio, cancelled }
+        window._mobileBasicAiming = false;
+        window._mobileMoveVec = { x: 0, y: 0 };
+
+        const isLikelyTouchDevice = () => {
+            const ua = navigator.userAgent || '';
+            const iosIpad = (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            return iosIpad || /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        };
+
+        // === 1. BOOT LOADING SCREEN -> DEVICE PICKER ===
+        const splash = document.getElementById('bootSplashOverlay');
+        const loadingStage = document.getElementById('bootLoadingStage');
+        const deviceStage = document.getElementById('bootDeviceStage');
+        const fillEl = document.getElementById('bootProgressFill');
+        const pctEl = document.getElementById('bootPercentText');
+        const statusEl = document.getElementById('bootStatusText');
+        const recPc = document.getElementById('recPcBadge');
+        const recMob = document.getElementById('recMobileBadge');
+
+        if (isLikelyTouchDevice()) {
+            if (recMob) recMob.style.display = 'inline-block';
+        } else {
+            if (recPc) recPc.style.display = 'inline-block';
+        }
+
+        let loadPct = 0;
+        const loadSteps = [
+            { at: 0, text: 'Loading Arena Engine & Graphics...' },
+            { at: 24, text: 'Initializing 76 Heroes & Ability Kits...' },
+            { at: 52, text: 'Preparing Maps, Physics & AI...' },
+            { at: 78, text: 'Configuring Audio & Input Drivers...' },
+            { at: 96, text: 'Finalizing Arena of DOOM...' }
+        ];
+
+        const tickBootLoader = () => {
+            const ready = document.readyState === 'complete' || document.readyState === 'interactive';
+            const step = ready ? (4 + Math.random() * 7) : (2 + Math.random() * 3);
+            loadPct = Math.min(ready ? 100 : 88, loadPct + step);
+            const shown = Math.floor(loadPct);
+            if (fillEl) fillEl.style.width = shown + '%';
+            if (pctEl) pctEl.textContent = shown + '%';
+            if (statusEl) {
+                let msg = loadSteps[0].text;
+                for (const s of loadSteps) {
+                    if (shown >= s.at) msg = s.text;
+                }
+                statusEl.textContent = shown >= 100 ? 'Ready!' : msg;
+            }
+            if (loadPct < 100) {
+                setTimeout(tickBootLoader, 42);
+            } else {
+                setTimeout(() => {
+                    if (loadingStage) loadingStage.style.display = 'none';
+                    if (deviceStage) deviceStage.style.display = 'flex';
+                }, 220);
+            }
+        };
+        tickBootLoader();
+
+        window.setGameDeviceMode = function(mode) {
+            const isMobile = (mode === 'mobile');
+            window.isMobileDeviceMode = isMobile;
+            document.body.classList.toggle('device-mobile', isMobile);
+            document.body.classList.toggle('device-pc', !isMobile);
+            try { localStorage.setItem('aod_device_mode', mode); } catch (_) {}
+
+            if (splash) {
+                splash.classList.add('boot-hidden');
+                setTimeout(() => { splash.style.display = 'none'; }, 360);
+            }
+            const swBtn = document.getElementById('deviceSwitchMenuBtn');
+            if (swBtn) {
+                swBtn.textContent = isMobile ? '📱 Mode: Mobile' : '🖥️ Mode: PC';
+            }
+            window.syncMobileOverlayVisibility();
+            try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+        };
+
+        window.reopenDeviceSelector = function() {
+            if (!splash) return;
+            if (loadingStage) loadingStage.style.display = 'none';
+            if (deviceStage) deviceStage.style.display = 'flex';
+            splash.style.display = 'flex';
+            requestAnimationFrame(() => splash.classList.remove('boot-hidden'));
+        };
+
+        window.syncMobileOverlayVisibility = function() {
+            const overlay = document.getElementById('mobileControlsOverlay');
+            const swBtn = document.getElementById('deviceSwitchMenuBtn');
+            const hud = document.getElementById('hud');
+            const menu = document.getElementById('menu');
+            const inGame = !!(hud && window.getComputedStyle(hud).display !== 'none' && (!menu || window.getComputedStyle(menu).display === 'none'));
+            if (overlay) {
+                overlay.classList.toggle('mob-active', !!(window.isMobileDeviceMode && inGame));
+            }
+            if (swBtn) {
+                const splashHidden = !splash || splash.style.display === 'none';
+                swBtn.style.display = (!inGame && splashHidden) ? 'inline-flex' : 'none';
+            }
+        };
+
+        // Keep mobile overlay & menu switch pill synced whenever HUD/menu visibility changes
+        setInterval(() => {
+            window.syncMobileOverlayVisibility();
+            if (window.isMobileDeviceMode) {
+                syncMobileAbilityButtons();
+            }
+        }, 80);
+
+        // === 2. SYNC MOBILE BUTTON ICONS, COOLDOWNS & CHARGES FROM LIVE HUD ===
+        function syncMobileAbilityButtons() {
+            const slots = [
+                { id: 'Q', icon: 'iconQ', cd: 'skill1CD', timer: 'skill1Timer', charge: 'qCharge' },
+                { id: 'E', icon: 'iconE', cd: 'skill2CD', timer: 'skill2Timer', charge: 'eCharge' },
+                { id: 'F', icon: 'iconF', cd: 'ultCD', timer: 'ultTimer', charge: 'ultCharge' },
+                { id: 'G', icon: 'iconG', cd: 'skill4CD', timer: 'skill4Timer', charge: 'gCharge', box: 'skill4Box' },
+                { id: 'R', icon: 'iconR', cd: 'skillRCD', timer: 'skillRTimer', charge: null }
+            ];
+            for (const s of slots) {
+                if (s.box) {
+                    const srcBox = document.getElementById(s.box);
+                    const mobBtn = document.getElementById('mobBtn' + s.id);
+                    if (srcBox && mobBtn) {
+                        const visible = window.getComputedStyle(srcBox).display !== 'none';
+                        mobBtn.style.display = visible ? 'flex' : 'none';
+                    }
+                }
+                const srcIcon = document.getElementById(s.icon);
+                const mobIcon = document.getElementById('mobIcon' + s.id);
+                if (srcIcon && mobIcon) {
+                    const txt = (srcIcon.textContent || '').trim();
+                    if (txt && mobIcon.textContent !== txt) mobIcon.textContent = txt;
+                }
+                const srcCd = document.getElementById(s.cd);
+                const mobCd = document.getElementById('mobCdFill' + s.id);
+                if (srcCd && mobCd) {
+                    mobCd.style.height = srcCd.style.height || '0%';
+                }
+                const srcTimer = document.getElementById(s.timer);
+                const mobTimer = document.getElementById('mobCdText' + s.id);
+                if (srcTimer && mobTimer) {
+                    const show = window.getComputedStyle(srcTimer).display !== 'none' && parseFloat(srcTimer.textContent) > 0;
+                    mobTimer.style.display = show ? 'flex' : 'none';
+                    if (show) mobTimer.textContent = srcTimer.textContent;
+                }
+                if (s.charge) {
+                    const srcCh = document.getElementById(s.charge);
+                    const mobCh = document.getElementById('mobCharge' + s.id);
+                    if (srcCh && mobCh) {
+                        const showCh = window.getComputedStyle(srcCh).display !== 'none';
+                        mobCh.style.display = showCh ? 'flex' : 'none';
+                        if (showCh) mobCh.textContent = srcCh.textContent;
+                    }
+                }
+            }
+            const basicBtn = document.getElementById('mobBtnBasic');
+            const autoPill = document.getElementById('mobAutoAimPill');
+            if (basicBtn) {
+                basicBtn.classList.toggle('mob-autoaim-on', !!window.autoAimEnabled);
+            }
+            if (autoPill) {
+                autoPill.textContent = window.autoAimEnabled ? 'AUTO ON' : '2x AUTO';
+            }
+        }
+
+        // === 3. AUTO AIM TOGGLE HELPER (DOUBLE-TAP BASIC ATTACK) ===
+        window.toggleMobileAutoAim = function() {
+            window.autoAimEnabled = !window.autoAimEnabled;
+            if (!window.autoAimEnabled) window._currentAutoAimTarget = null;
+            if (typeof window.updateAutoAimHudBadge === 'function') window.updateAutoAimHudBadge();
+            if (typeof addKillMsg === 'function') {
+                addKillMsg(window.autoAimEnabled ? '🎯 Auto Aim: ON' : '🎯 Auto Aim: OFF');
+            }
+            syncMobileAbilityButtons();
+        };
+
+        // === 4. LEFT-HAND MOVEMENT JOYSTICK (MULTI-TOUCH & iOS SAFE) ===
+        const moveZone = document.getElementById('mobMoveZone');
+        const moveBase = document.getElementById('mobMoveBase');
+        const moveKnob = document.getElementById('mobMoveKnob');
+        let moveTouchId = null;
+        let moveCenter = { x: 0, y: 0 };
+        const MAX_MOVE_R = 48;
+
+        function setMoveKeysFromVec(nx, ny) {
+            window._mobileMoveVec.x = nx;
+            window._mobileMoveVec.y = ny;
+            const dead = 0.22;
+            if (typeof keys !== 'undefined') {
+                keys.a = nx < -dead;
+                keys.d = nx > dead;
+                keys.w = ny < -dead;
+                keys.s = ny > dead;
+            }
+            // If right hand isn't actively aiming, steer default aim toward movement direction
+            if (!window._mobileActiveAim && !window._mobileBasicAiming && Math.hypot(nx, ny) > 0.35) {
+                window._mobileAimAngle = Math.atan2(ny, nx);
+            }
+        }
+
+        function resetMoveJoystick() {
+            moveTouchId = null;
+            if (moveKnob) moveKnob.style.transform = 'translate(0px, 0px)';
+            setMoveKeysFromVec(0, 0);
+        }
+
+        function handleMoveStart(id, clientX, clientY) {
+            if (moveTouchId !== null) return;
+            moveTouchId = id;
+            const rect = moveBase.getBoundingClientRect();
+            moveCenter.x = rect.left + rect.width / 2;
+            moveCenter.y = rect.top + rect.height / 2;
+            handleMoveDrag(id, clientX, clientY);
+        }
+
+        function handleMoveDrag(id, clientX, clientY) {
+            if (id !== moveTouchId) return;
+            const dx = clientX - moveCenter.x;
+            const dy = clientY - moveCenter.y;
+            const dist = Math.hypot(dx, dy);
+            const clamped = Math.min(MAX_MOVE_R, dist);
+            const ang = Math.atan2(dy, dx);
+            const kx = dist > 0.001 ? Math.cos(ang) * clamped : 0;
+            const ky = dist > 0.001 ? Math.sin(ang) * clamped : 0;
+            if (moveKnob) moveKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+            setMoveKeysFromVec(kx / MAX_MOVE_R, ky / MAX_MOVE_R);
+        }
+
+        if (moveZone) {
+            moveZone.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) {
+                    handleMoveStart(t.identifier, t.clientX, t.clientY);
+                }
+            }, { passive: false });
+            moveZone.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) {
+                    handleMoveDrag(t.identifier, t.clientX, t.clientY);
+                }
+            }, { passive: false });
+            moveZone.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) {
+                    if (t.identifier === moveTouchId) resetMoveJoystick();
+                }
+            }, { passive: false });
+            moveZone.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) {
+                    if (t.identifier === moveTouchId) resetMoveJoystick();
+                }
+            }, { passive: false });
+
+            // Pointer fallback for desktop testing of Mobile Mode
+            moveZone.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                handleMoveStart('mouse', e.clientX, e.clientY);
+                const onMM = (ev) => handleMoveDrag('mouse', ev.clientX, ev.clientY);
+                const onMU = () => {
+                    resetMoveJoystick();
+                    window.removeEventListener('mousemove', onMM);
+                    window.removeEventListener('mouseup', onMU);
+                };
+                window.addEventListener('mousemove', onMM);
+                window.addEventListener('mouseup', onMU);
+            });
+        }
+
+        // === 5. RIGHT-HAND BASIC ATTACK (DRAG-TO-AIM + DOUBLE-TAP AUTO AIM) & ABILITY HOLD-TO-AIM ===
+        const aimRing = document.getElementById('mobAimRing');
+        const aimKnob = document.getElementById('mobAimKnob');
+        const cancelZone = document.getElementById('mobCancelZone');
+        const MAX_AIM_R = 52;
+
+        function isPointOverCancel(clientX, clientY) {
+            if (!cancelZone || cancelZone.style.display === 'none') return false;
+            const r = cancelZone.getBoundingClientRect();
+            const pad = 16;
+            return clientX >= r.left - pad && clientX <= r.right + pad && clientY >= r.top - pad && clientY <= r.bottom + pad;
+        }
+
+        function showAimRing(cx, cy, kx, ky, cancelled) {
+            if (!aimRing || !aimKnob) return;
+            aimRing.style.display = 'block';
+            aimRing.style.left = cx + 'px';
+            aimRing.style.top = cy + 'px';
+            aimRing.classList.toggle('mob-cancel-hover', !!cancelled);
+            aimKnob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+        }
+
+        function hideAimRing() {
+            if (aimRing) aimRing.style.display = 'none';
+            if (cancelZone) {
+                cancelZone.style.display = 'none';
+                cancelZone.classList.remove('mob-cancel-active');
+            }
+        }
+
+        function pulseAbilityKey(slotKey) {
+            if (typeof keys === 'undefined' || !(slotKey in keys)) return;
+            keys[slotKey] = true;
+            setTimeout(() => { keys[slotKey] = false; }, 95);
+        }
+
+        // Basic Attack Button Controller
+        const basicBtn = document.getElementById('mobBtnBasic');
+        let basicTouchId = null;
+        let basicCenter = { x: 0, y: 0 };
+        let basicMaxDrag = 0;
+        let lastBasicTapMs = 0;
+
+        function startBasic(id, clientX, clientY) {
+            if (basicTouchId !== null) return;
+            basicTouchId = id;
+            basicMaxDrag = 0;
+            const rect = basicBtn.getBoundingClientRect();
+            basicCenter.x = rect.left + rect.width / 2;
+            basicCenter.y = rect.top + rect.height / 2;
+            basicBtn.classList.add('mob-pressed');
+            window._mobileBasicAiming = true;
+            if (typeof mouse !== 'undefined') mouse.down = true;
+        }
+
+        function dragBasic(id, clientX, clientY) {
+            if (id !== basicTouchId) return;
+            const dx = clientX - basicCenter.x;
+            const dy = clientY - basicCenter.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > basicMaxDrag) basicMaxDrag = dist;
+            if (dist >= 12) {
+                const ang = Math.atan2(dy, dx);
+                window._mobileAimAngle = ang;
+                window._mobileAimDist = 240 + Math.min(1, dist / MAX_AIM_R) * 180;
+                const clamped = Math.min(MAX_AIM_R, dist);
+                showAimRing(basicCenter.x, basicCenter.y, Math.cos(ang) * clamped, Math.sin(ang) * clamped, false);
+            }
+        }
+
+        function endBasic(id) {
+            if (id !== basicTouchId) return;
+            basicTouchId = null;
+            basicBtn.classList.remove('mob-pressed');
+            window._mobileBasicAiming = false;
+            if (typeof mouse !== 'undefined') mouse.down = false;
+            hideAimRing();
+
+            // Quick double-tap detection (< 320ms between taps with minimal drag) -> Toggle Auto Aim!
+            const now = Date.now();
+            if (basicMaxDrag < 18) {
+                if (now - lastBasicTapMs <= 320) {
+                    lastBasicTapMs = 0;
+                    window.toggleMobileAutoAim();
+                } else {
+                    lastBasicTapMs = now;
+                }
+            } else {
+                lastBasicTapMs = 0;
+            }
+        }
+
+        if (basicBtn) {
+            basicBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) startBasic(t.identifier, t.clientX, t.clientY);
+            }, { passive: false });
+            basicBtn.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) dragBasic(t.identifier, t.clientX, t.clientY);
+            }, { passive: false });
+            basicBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) endBasic(t.identifier);
+            }, { passive: false });
+            basicBtn.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) endBasic(t.identifier);
+            }, { passive: false });
+            basicBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                startBasic('mouse', e.clientX, e.clientY);
+                const onMM = (ev) => dragBasic('mouse', ev.clientX, ev.clientY);
+                const onMU = () => {
+                    endBasic('mouse');
+                    window.removeEventListener('mousemove', onMM);
+                    window.removeEventListener('mouseup', onMU);
+                };
+                window.addEventListener('mousemove', onMM);
+                window.addEventListener('mouseup', onMU);
+            });
+        }
+
+        // Ability Buttons (Q, E, F, G, R) — Hold-to-Aim with Aim Indicator + Cancel Zone + Release-to-Cast
+        const abilityBtns = [
+            { el: document.getElementById('mobBtnQ'), slot: 'q' },
+            { el: document.getElementById('mobBtnE'), slot: 'e' },
+            { el: document.getElementById('mobBtnF'), slot: 'f' },
+            { el: document.getElementById('mobBtnG'), slot: 'g' },
+            { el: document.getElementById('mobBtnR'), slot: 'r' }
+        ];
+
+        abilityBtns.forEach(({ el, slot }) => {
+            if (!el) return;
+            let touchId = null;
+            let center = { x: 0, y: 0 };
+
+            const startAb = (id, clientX, clientY) => {
+                if (touchId !== null) return;
+                touchId = id;
+                const rect = el.getBoundingClientRect();
+                center.x = rect.left + rect.width / 2;
+                center.y = rect.top + rect.height / 2;
+                el.classList.add('mob-pressed');
+
+                if (slot === 'r') {
+                    // Gear casts immediately on tap
+                    pulseAbilityKey('r');
+                    return;
+                }
+
+                // Default aim direction: auto-aim target if enabled, otherwise current mobile aim angle
+                let initAngle = window._mobileAimAngle || 0;
+                if (window.autoAimEnabled && typeof player !== 'undefined' && player && !player.dead && typeof findCloseRangeAutoAimTarget === 'function') {
+                    const tgt = findCloseRangeAutoAimTarget(player.x, player.y, window.AUTO_AIM_CLOSE_RANGE || 420);
+                    if (tgt) initAngle = Math.atan2(tgt.y - player.y, tgt.x - player.x);
+                }
+                window._mobileAimAngle = initAngle;
+                window._mobileAimDist = 300;
+                window._mobileActiveAim = {
+                    slot,
+                    angle: initAngle,
+                    distRatio: 0.72,
+                    cancelled: false
+                };
+                if (cancelZone) {
+                    cancelZone.style.display = 'block';
+                    cancelZone.classList.remove('mob-cancel-active');
+                }
+                showAimRing(center.x, center.y, 0, 0, false);
+            };
+
+            const dragAb = (id, clientX, clientY) => {
+                if (id !== touchId || slot === 'r' || !window._mobileActiveAim) return;
+                const dx = clientX - center.x;
+                const dy = clientY - center.y;
+                const dist = Math.hypot(dx, dy);
+                const cancelled = isPointOverCancel(clientX, clientY);
+                window._mobileActiveAim.cancelled = cancelled;
+                if (cancelZone) cancelZone.classList.toggle('mob-cancel-active', cancelled);
+
+                if (dist >= 10) {
+                    const ang = Math.atan2(dy, dx);
+                    const ratio = Math.max(0.25, Math.min(1.0, dist / MAX_AIM_R));
+                    window._mobileAimAngle = ang;
+                    window._mobileAimDist = 140 + ratio * 340;
+                    window._mobileActiveAim.angle = ang;
+                    window._mobileActiveAim.distRatio = ratio;
+                    const clamped = Math.min(MAX_AIM_R, dist);
+                    showAimRing(center.x, center.y, Math.cos(ang) * clamped, Math.sin(ang) * clamped, cancelled);
+                } else {
+                    showAimRing(center.x, center.y, 0, 0, cancelled);
+                }
+            };
+
+            const endAb = (id) => {
+                if (id !== touchId) return;
+                touchId = null;
+                el.classList.remove('mob-pressed');
+                if (slot === 'r') return;
+                const aimState = window._mobileActiveAim;
+                window._mobileActiveAim = null;
+                hideAimRing();
+                if (aimState && !aimState.cancelled) {
+                    pulseAbilityKey(slot);
+                }
+            };
+
+            el.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) startAb(t.identifier, t.clientX, t.clientY);
+            }, { passive: false });
+            el.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) dragAb(t.identifier, t.clientX, t.clientY);
+            }, { passive: false });
+            el.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) endAb(t.identifier);
+            }, { passive: false });
+            el.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                for (const t of e.changedTouches) endAb(t.identifier);
+            }, { passive: false });
+            el.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                startAb('mouse', e.clientX, e.clientY);
+                const onMM = (ev) => dragAb('mouse', ev.clientX, ev.clientY);
+                const onMU = () => {
+                    endAb('mouse');
+                    window.removeEventListener('mousemove', onMM);
+                    window.removeEventListener('mouseup', onMU);
+                };
+                window.addEventListener('mousemove', onMM);
+                window.addEventListener('mouseup', onMU);
+            });
+        });
+
+        // Prevent iOS Safari viewport bounce on game canvas while playing
+        const gameCanvas = document.getElementById('gameCanvas');
+        if (gameCanvas) {
+            gameCanvas.addEventListener('touchmove', (e) => {
+                if (window.isMobileDeviceMode) e.preventDefault();
+            }, { passive: false });
+        }
+
+        // === 6. ON-CANVAS MOBILE AIM INDICATORS (BASIC ATTACK & HELD ABILITIES) ===
+        window.drawMobileAimIndicators = function(ctx) {
+            if (!window.isMobileDeviceMode || typeof player === 'undefined' || !player || player.dead) return;
+            const px = player.x - camera.x;
+            const py = player.y - camera.y;
+
+            // A) Held Ability Aim Indicator (Q / E / F / G)
+            const abAim = window._mobileActiveAim;
+            if (abAim) {
+                const ang = abAim.angle;
+                const range = 160 + (abAim.distRatio || 0.7) * 320;
+                const isUlt = abAim.slot === 'f';
+                const col = abAim.cancelled ? '#ef4444' : (isUlt ? '#facc15' : '#38bdf8');
+                const fillCol = abAim.cancelled ? 'rgba(239, 68, 68, 0.14)' : (isUlt ? 'rgba(250, 204, 21, 0.14)' : 'rgba(56, 189, 248, 0.14)');
+
+                ctx.save();
+                // Range boundary circle
+                ctx.strokeStyle = col;
+                ctx.globalAlpha = 0.42;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([8, 6]);
+                ctx.beginPath();
+                ctx.arc(px, py, range, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Directional skillshot lane
+                ctx.globalAlpha = 0.85;
+                ctx.translate(px, py);
+                ctx.rotate(ang);
+                ctx.fillStyle = fillCol;
+                ctx.strokeStyle = col;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(22, -14);
+                ctx.lineTo(range - 26, -10);
+                ctx.lineTo(range - 26, -22);
+                ctx.lineTo(range + 4, 0);
+                ctx.lineTo(range - 26, 22);
+                ctx.lineTo(range - 26, 10);
+                ctx.lineTo(22, 14);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Target reticle at tip
+                ctx.beginPath();
+                ctx.arc(range, 0, 24, 0, Math.PI * 2);
+                ctx.fillStyle = fillCol;
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+                return;
+            }
+
+            // B) Basic Attack Aim Indicator (always shows crisp direction arrow while basic attacking or aiming on mobile)
+            const aimAng = (typeof getMouseAimAngle === 'function') ? getMouseAimAngle(player.x, player.y) : (window._mobileAimAngle || 0);
+            const showFull = !!window._mobileBasicAiming;
+            const arrowLen = showFull ? 175 : 78;
+            const col = window.autoAimEnabled ? '#38bdf8' : '#fde047';
+
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(aimAng);
+            ctx.globalAlpha = showFull ? 0.85 : 0.48;
+            ctx.strokeStyle = col;
+            ctx.fillStyle = col;
+            ctx.lineWidth = showFull ? 3 : 2;
+            ctx.beginPath();
+            ctx.moveTo((player.radius || 20) + 8, 0);
+            ctx.lineTo(arrowLen, 0);
+            ctx.stroke();
+
+            // Arrowhead
+            ctx.beginPath();
+            ctx.moveTo(arrowLen + 10, 0);
+            ctx.lineTo(arrowLen - 6, -7);
+            ctx.lineTo(arrowLen - 6, 7);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            // Subtle target lock ring if Auto Aim has a live target
+            if (window.autoAimEnabled && window._currentAutoAimTarget && !window._currentAutoAimTarget.dead) {
+                const tx = window._currentAutoAimTarget.x - camera.x;
+                const ty = window._currentAutoAimTarget.y - camera.y;
+                ctx.save();
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                ctx.arc(tx, ty, (window._currentAutoAimTarget.radius || 20) + 10, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        };
+    })();
+    </script>
+</body>
 </html>

@@ -145,6 +145,7 @@ function getHeroBaseHp(heroType) {
   branson: 5400,
     ronald: 7750,
     wayne: 7400,
+    fung: 7250,
     guest: 7200,
     jimeka: 5600,
     dayum: 69420,
