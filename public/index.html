@@ -1270,13 +1270,25 @@
         body.device-mobile #hpText {
             font-size: 12px !important;
         }
-        body.device-mobile #minimap {
+        body.device-mobile #minimapContainer {
             top: max(10px, env(safe-area-inset-top)) !important;
             left: max(10px, env(safe-area-inset-left)) !important;
             right: auto !important;
             bottom: auto !important;
-            width: min(116px, 24vw) !important;
-            height: min(116px, 24vw) !important;
+            width: clamp(92px, 16vw, 132px) !important;
+            height: clamp(92px, 16vw, 132px) !important;
+            border-radius: 12px !important;
+            border: 2px solid rgba(251, 146, 60, 0.55) !important;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55) !important;
+            opacity: 0.92;
+            z-index: 940 !important;
+        }
+        body.device-mobile #trainingStatsDisplay {
+            top: calc(max(10px, env(safe-area-inset-top)) + clamp(100px, 17vw, 140px)) !important;
+            left: max(10px, env(safe-area-inset-left)) !important;
+            font-size: 11px !important;
+            padding: 8px 10px !important;
+            line-height: 1.45 !important;
         }
         body.device-mobile #aliveCounter {
             font-size: 14px !important;
@@ -1337,8 +1349,8 @@
             position: fixed;
             left: max(16px, env(safe-area-inset-left));
             bottom: max(18px, env(safe-area-inset-bottom));
-            width: 156px;
-            height: 156px;
+            width: 174px;
+            height: 174px;
             pointer-events: auto;
             touch-action: none;
             display: flex;
@@ -1346,8 +1358,8 @@
             justify-content: center;
         }
         #mobMoveBase {
-            width: 124px;
-            height: 124px;
+            width: 140px;
+            height: 140px;
             border-radius: 50%;
             background: radial-gradient(circle, rgba(15, 23, 42, 0.32) 0%, rgba(15, 23, 42, 0.62) 100%);
             border: 2.5px solid rgba(255, 255, 255, 0.28);
@@ -1358,8 +1370,8 @@
             justify-content: center;
         }
         #mobMoveKnob {
-            width: 54px;
-            height: 54px;
+            width: 62px;
+            height: 62px;
             border-radius: 50%;
             background: radial-gradient(circle at 35% 30%, #fde68a 0%, #f97316 65%, #b91c1c 100%);
             border: 2.5px solid rgba(255, 255, 255, 0.85);
@@ -1368,13 +1380,13 @@
             pointer-events: none;
         }
 
-        /* Right Hand MOBA Action Arc (Spacious, Zero Crowding) */
+        /* Right Hand MOBA Action Arc (Larger & Spacious) */
         #mobActionCluster {
             position: fixed;
-            right: max(18px, env(safe-area-inset-right));
+            right: max(16px, env(safe-area-inset-right));
             bottom: max(16px, env(safe-area-inset-bottom));
-            width: 310px;
-            height: 270px;
+            width: 356px;
+            height: 300px;
             pointer-events: none;
             touch-action: none;
         }
@@ -1409,7 +1421,7 @@
             justify-content: center;
         }
         .mob-btn-icon {
-            font-size: 23px;
+            font-size: 28px;
             line-height: 1;
             z-index: 2;
             pointer-events: none;
@@ -1473,14 +1485,14 @@
             pointer-events: none;
         }
 
-        /* Basic Attack (Bottom-Right Primary Anchor) */
+        /* Basic Attack (Bottom-Right Primary Anchor — Large Thumb Target) */
         #mobBtnBasic {
-            width: 80px;
-            height: 80px;
+            width: 96px;
+            height: 96px;
             right: 10px;
             bottom: 10px;
             background: radial-gradient(circle at 35% 30%, #fb923c 0%, #dc2626 70%, #7f1d1d 100%);
-            border: 3px solid rgba(254, 240, 138, 0.92);
+            border: 3.5px solid rgba(254, 240, 138, 0.92);
             box-shadow: 0 0 22px rgba(239, 68, 68, 0.55), 0 6px 20px rgba(0, 0, 0, 0.6);
         }
         #mobBtnBasic.mob-autoaim-on {
@@ -1488,18 +1500,18 @@
             box-shadow: 0 0 24px rgba(56, 189, 248, 0.85), 0 6px 20px rgba(0, 0, 0, 0.6);
         }
         #mobBtnBasic .mob-btn-icon {
-            font-size: 30px;
+            font-size: 36px;
         }
         #mobAutoAimPill {
             position: absolute;
-            top: -13px;
+            top: -14px;
             left: 50%;
             transform: translateX(-50%);
             white-space: nowrap;
-            font-size: 9px;
+            font-size: 10px;
             font-weight: 900;
             letter-spacing: 0.05em;
-            padding: 2px 7px;
+            padding: 2px 8px;
             border-radius: 999px;
             background: rgba(15, 23, 42, 0.92);
             border: 1px solid rgba(148, 163, 184, 0.45);
@@ -1513,51 +1525,51 @@
             color: #fff;
         }
 
-        /* Spacious MOBA Arc: Q (Lower-Left), E (Upper-Left Diagonal), F (Top Ultimate), G (Outer-Left), R (Gear in Battle Spell slot) */
+        /* Large Spacious MOBA Arc: Q (Lower-Left), E (Upper-Left Diagonal), F (Top Ultimate), G (Outer-Left), R (Gear in Battle Spell slot) */
         #mobBtnQ {
-            width: 60px;
-            height: 60px;
-            right: 120px;
+            width: 72px;
+            height: 72px;
+            right: 136px;
             bottom: 16px;
             background: radial-gradient(circle at 35% 30%, #0284c7 0%, #1e3a8a 100%);
-            border: 2.5px solid #7dd3fc;
+            border: 3px solid #7dd3fc;
         }
         #mobBtnE {
-            width: 60px;
-            height: 60px;
-            right: 104px;
-            bottom: 108px;
+            width: 72px;
+            height: 72px;
+            right: 118px;
+            bottom: 122px;
             background: radial-gradient(circle at 35% 30%, #0ea5e9 0%, #1e40af 100%);
-            border: 2.5px solid #93c5fd;
+            border: 3px solid #93c5fd;
         }
         #mobBtnF {
-            width: 66px;
-            height: 66px;
+            width: 78px;
+            height: 78px;
             right: 16px;
-            bottom: 126px;
+            bottom: 142px;
             background: radial-gradient(circle at 35% 30%, #f59e0b 0%, #b45309 75%, #78350f 100%);
-            border: 3px solid #fde047;
+            border: 3.5px solid #fde047;
             box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), 0 6px 18px rgba(0, 0, 0, 0.55);
         }
         #mobBtnG {
-            width: 54px;
-            height: 54px;
-            right: 192px;
-            bottom: 98px;
+            width: 64px;
+            height: 64px;
+            right: 218px;
+            bottom: 112px;
             background: radial-gradient(circle at 35% 30%, #9333ea 0%, #581c87 100%);
             border: 2.5px solid #d8b4fe;
             display: none;
         }
         #mobBtnR {
-            width: 52px;
-            height: 52px;
-            right: 204px;
+            width: 62px;
+            height: 62px;
+            right: 234px;
             bottom: 18px;
             background: radial-gradient(circle at 35% 30%, #10b981 0%, #065f46 100%);
-            border: 2px solid #6ee7b7;
+            border: 2.5px solid #6ee7b7;
         }
         #mobBtnR .mob-btn-icon {
-            font-size: 20px;
+            font-size: 24px;
         }
 
         /* Mini Aim Ring shown around held ability/basic button */
@@ -1598,8 +1610,8 @@
         #mobCancelZone {
             position: fixed;
             right: max(18px, env(safe-area-inset-right));
-            bottom: max(232px, calc(env(safe-area-inset-bottom) + 228px));
-            padding: 8px 14px;
+            bottom: max(258px, calc(env(safe-area-inset-bottom) + 252px));
+            padding: 9px 15px;
             border-radius: 999px;
             background: rgba(15, 23, 42, 0.88);
             border: 2px solid rgba(248, 113, 113, 0.75);
@@ -1621,11 +1633,11 @@
 
         /* Compact phone landscape scaling */
         @media (max-height: 500px), (max-width: 720px) {
-            #mobMoveZone { width: 132px; height: 132px; }
-            #mobMoveBase { width: 104px; height: 104px; }
-            #mobMoveKnob { width: 44px; height: 44px; }
-            #mobActionCluster { transform: scale(0.78); transform-origin: bottom right; }
-            #mobCancelZone { bottom: max(198px, calc(env(safe-area-inset-bottom) + 194px)); }
+            #mobMoveZone { width: 152px; height: 152px; }
+            #mobMoveBase { width: 122px; height: 122px; }
+            #mobMoveKnob { width: 54px; height: 54px; }
+            #mobActionCluster { transform: scale(0.84); transform-origin: bottom right; }
+            #mobCancelZone { bottom: max(224px, calc(env(safe-area-inset-bottom) + 218px)); }
         }
     </style>
 </head>
@@ -54361,8 +54373,9 @@
                     if (player instanceof Cyrus && player.droneActive && player.drone) {
                         cameraTarget = player.drone;
                     }
-                    let tx = cameraTarget.x - (CANVAS.width / (camera.zoom || 1)) / 2, ty = cameraTarget.y - (CANVAS.height / (camera.zoom || 1)) / 2;
-                    let zoomScale = (player instanceof Cyrus && player.droneActive) ? 1.15 : 1.0;
+                    const baseCamZoom = (typeof window.getBaseCameraZoom === 'function') ? window.getBaseCameraZoom() : 1.0;
+                    let zoomScale = baseCamZoom * ((player instanceof Cyrus && player.droneActive) ? 1.15 : 1.0);
+                    let tx = cameraTarget.x - (CANVAS.width / zoomScale) / 2, ty = cameraTarget.y - (CANVAS.height / zoomScale) / 2;
 
                     const droneOverlay = document.getElementById('droneViewOverlay');
                     if (droneOverlay) {
@@ -54386,7 +54399,7 @@
                         const progress = (player instanceof Fletcher && player.eCharging) ? 1 : (0.8 - player.cameraZoomTimer) / 0.8;
 
                         if (player instanceof Fletcher) {
-                            zoomScale = 1.0 - (0.15 * progress);
+                            zoomScale = baseCamZoom * (1.0 - (0.15 * progress));
                             camera.zoom = zoomScale;
 
                             const viewW = CANVAS.width / camera.zoom;
@@ -54395,7 +54408,7 @@
                             camera.x = Math.max(0, Math.min(WORLD_SIZE - viewW, player.x - viewW / 2));
                             camera.y = Math.max(0, Math.min(WORLD_SIZE - viewH, player.y - viewH / 2));
                         } else {
-                            zoomScale = 1.0 + (0.25 * progress);
+                            zoomScale = baseCamZoom * (1.0 + (0.25 * progress));
                             let faceDir = (player.facingDirection !== undefined) ? player.facingDirection : 1;
                             let zoomOffsetX = (CANVAS.width / zoomScale / 2) * 0.4 * faceDir;
                             tx = cameraTarget.x - (CANVAS.width / zoomScale) / 2 + zoomOffsetX;
@@ -54455,7 +54468,7 @@
                         }
                         const specTarget = window.spectatedTeammate;
                         if (specTarget) {
-                            camera.zoom = 1.0;
+                            camera.zoom = (typeof window.getBaseCameraZoom === 'function') ? window.getBaseCameraZoom() : 1.0;
                             const viewW = CANVAS.width / camera.zoom;
                             const viewH = CANVAS.height / camera.zoom;
                             const tx = specTarget.x - viewW / 2;
@@ -54478,7 +54491,7 @@
                         }
                         const specTarget = window.spectatedTeammate;
                         if (specTarget) {
-                            camera.zoom = 1.0;
+                            camera.zoom = (typeof window.getBaseCameraZoom === 'function') ? window.getBaseCameraZoom() : 1.0;
                             const viewW = CANVAS.width / camera.zoom;
                             const viewH = CANVAS.height / camera.zoom;
                             const tx = specTarget.x - viewW / 2;
@@ -58494,10 +58507,9 @@
             }
             window.addEventListener('resize',rs); rs();
             
-            // Set balanced camera zoom for phones vs tablets/PC
-            const isSmallPhone = Math.min(window.innerWidth, window.innerHeight) <= 460;
-            if (isSmallPhone) {
-                camera.zoom = 1.15;
+            // Mobile camera zoom is dynamically managed by window.getBaseCameraZoom() for a wide PC-rivalling view
+            if (typeof window.getBaseCameraZoom === 'function') {
+                camera.zoom = window.getBaseCameraZoom();
             }
 
             window._secretHeldKeys = window._secretHeldKeys || new Set();
@@ -69286,6 +69298,32 @@ if (typeof module !== 'undefined' && module.exports) {
             { at: 96, text: 'Finalizing Arena of DOOM...' }
         ];
 
+        let savedSessionDevice = null;
+        try {
+            const s = sessionStorage.getItem('aod_device_mode');
+            if (s === 'pc' || s === 'mobile') savedSessionDevice = s;
+        } catch (_) {}
+
+        window.setGameDeviceMode = function(mode) {
+            const isMobile = (mode === 'mobile');
+            window.isMobileDeviceMode = isMobile;
+            document.body.classList.toggle('device-mobile', isMobile);
+            document.body.classList.toggle('device-pc', !isMobile);
+            try { sessionStorage.setItem('aod_device_mode', mode); } catch (_) {}
+            try { localStorage.setItem('aod_device_mode', mode); } catch (_) {}
+
+            if (splash) {
+                splash.classList.add('boot-hidden');
+                setTimeout(() => { splash.style.display = 'none'; }, 360);
+            }
+            const swBtn = document.getElementById('deviceSwitchMenuBtn');
+            if (swBtn) {
+                swBtn.textContent = isMobile ? '📱 Mode: Mobile' : '🖥️ Mode: PC';
+            }
+            window.syncMobileOverlayVisibility();
+            try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+        };
+
         const tickBootLoader = () => {
             const ready = document.readyState === 'complete' || document.readyState === 'interactive';
             const step = ready ? (4 + Math.random() * 7) : (2 + Math.random() * 3);
@@ -69304,31 +69342,25 @@ if (typeof module !== 'undefined' && module.exports) {
                 setTimeout(tickBootLoader, 42);
             } else {
                 setTimeout(() => {
-                    if (loadingStage) loadingStage.style.display = 'none';
-                    if (deviceStage) deviceStage.style.display = 'flex';
+                    if (savedSessionDevice) {
+                        window.setGameDeviceMode(savedSessionDevice);
+                    } else {
+                        if (loadingStage) loadingStage.style.display = 'none';
+                        if (deviceStage) deviceStage.style.display = 'flex';
+                    }
                 }, 220);
             }
         };
-        tickBootLoader();
 
-        window.setGameDeviceMode = function(mode) {
-            const isMobile = (mode === 'mobile');
-            window.isMobileDeviceMode = isMobile;
-            document.body.classList.toggle('device-mobile', isMobile);
-            document.body.classList.toggle('device-pc', !isMobile);
-            try { localStorage.setItem('aod_device_mode', mode); } catch (_) {}
+        // If returning from a match (e.g. Play Again reload), skip the device prompt & go straight in with the chosen mode
+        if (savedSessionDevice) {
+            if (splash) splash.style.display = 'none';
+            window.setGameDeviceMode(savedSessionDevice);
+        } else {
+            tickBootLoader();
+        }
 
-            if (splash) {
-                splash.classList.add('boot-hidden');
-                setTimeout(() => { splash.style.display = 'none'; }, 360);
-            }
-            const swBtn = document.getElementById('deviceSwitchMenuBtn');
-            if (swBtn) {
-                swBtn.textContent = isMobile ? '📱 Mode: Mobile' : '🖥️ Mode: PC';
-            }
-            window.syncMobileOverlayVisibility();
-            try { window.dispatchEvent(new Event('resize')); } catch (_) {}
-        };
+        // (setGameDeviceMode already defined above)
 
         window.reopenDeviceSelector = function() {
             if (!splash) return;
@@ -69585,7 +69617,8 @@ if (typeof module !== 'undefined' && module.exports) {
             if (dist >= 12) {
                 const ang = Math.atan2(dy, dx);
                 window._mobileAimAngle = ang;
-                window._mobileAimDist = 240 + Math.min(1, dist / MAX_AIM_R) * 180;
+                const spec = (typeof window.getMobileAbilityIndicatorSpec === 'function' && typeof player !== 'undefined') ? window.getMobileAbilityIndicatorSpec(player, 'basic') : null;
+                window._mobileAimDist = (spec && spec.range) ? spec.range : 260;
                 const clamped = Math.min(MAX_AIM_R, dist);
                 showAimRing(basicCenter.x, basicCenter.y, Math.cos(ang) * clamped, Math.sin(ang) * clamped, false);
             }
@@ -69678,12 +69711,15 @@ if (typeof module !== 'undefined' && module.exports) {
                     const tgt = findCloseRangeAutoAimTarget(player.x, player.y, window.AUTO_AIM_CLOSE_RANGE || 420);
                     if (tgt) initAngle = Math.atan2(tgt.y - player.y, tgt.x - player.x);
                 }
+                const abSpec = (typeof window.getMobileAbilityIndicatorSpec === 'function' && typeof player !== 'undefined')
+                    ? window.getMobileAbilityIndicatorSpec(player, slot)
+                    : { shape: 'line', range: 320, width: 44 };
                 window._mobileAimAngle = initAngle;
-                window._mobileAimDist = 300;
+                window._mobileAimDist = abSpec.range || abSpec.radius || 300;
                 window._mobileActiveAim = {
                     slot,
                     angle: initAngle,
-                    distRatio: 0.72,
+                    spec: abSpec,
                     cancelled: false
                 };
                 if (cancelZone) {
@@ -69704,11 +69740,10 @@ if (typeof module !== 'undefined' && module.exports) {
 
                 if (dist >= 10) {
                     const ang = Math.atan2(dy, dx);
-                    const ratio = Math.max(0.25, Math.min(1.0, dist / MAX_AIM_R));
+                    const abSpec = window._mobileActiveAim.spec;
                     window._mobileAimAngle = ang;
-                    window._mobileAimDist = 140 + ratio * 340;
+                    window._mobileAimDist = (abSpec && (abSpec.range || abSpec.radius)) ? (abSpec.range || abSpec.radius) : 300;
                     window._mobileActiveAim.angle = ang;
-                    window._mobileActiveAim.distRatio = ratio;
                     const clamped = Math.min(MAX_AIM_R, dist);
                     showAimRing(center.x, center.y, Math.cos(ang) * clamped, Math.sin(ang) * clamped, cancelled);
                 } else {
@@ -69767,7 +69802,286 @@ if (typeof module !== 'undefined' && module.exports) {
             }, { passive: false });
         }
 
-        // === 6. ON-CANVAS MOBILE AIM INDICATORS (BASIC ATTACK & HELD ABILITIES) ===
+        // === 6. WIDE MOBILE CAMERA ZOOM (RIVALS PC FIELD OF VIEW) ===
+        window.getBaseCameraZoom = function() {
+            if (!window.isMobileDeviceMode) return 1.0;
+            const w = (typeof CANVAS !== 'undefined' && CANVAS && CANVAS.width) ? CANVAS.width : window.innerWidth;
+            const h = (typeof CANVAS !== 'undefined' && CANVAS && CANVAS.height) ? CANVAS.height : window.innerHeight;
+            // Target ~1480x820 world units of view so phones & tablets rival a full PC monitor!
+            const fitW = w / 1480;
+            const fitH = h / 820;
+            return Math.max(0.52, Math.min(0.84, Math.min(fitW, fitH)));
+        };
+
+        // === 7. ACCURATE FIXED-RANGE, MULTI-SHAPE PER-HERO INDICATOR SPECS ===
+        // Shapes: 'line' (rectangular lane), 'cone' (melee/fan wedge), 'circle' (centered AoE ring), 'dash' (corridor + landing ring), 'none' (rushes & self-buffs)
+        window.getMobileAbilityIndicatorSpec = function(p, slot) {
+            if (!p) return { shape: 'line', range: 260, width: 40 };
+            // Chimera mirrors the copied hero's exact indicator for basic/q/e
+            let target = p;
+            if (p.constructor && p.constructor.name === 'Chimera' && p.copiedAvatar && (slot === 'basic' || slot === 'q' || slot === 'e')) {
+                target = p.copiedAvatar;
+            }
+            const cname = (target.constructor && target.constructor.name) ? target.constructor.name : '';
+
+            // Hero-specific exact specs (accurate ranges & shapes; rushes have shape: 'none')
+            const map = {
+                Wayne: {
+                    basic: { shape: 'line', range: target.enhancedSpearTimer > 0 ? 175 : 155, width: 68 },
+                    q: { shape: 'circle', radius: 640 },
+                    e: { shape: 'dash', range: 260, width: 42 },
+                    f: { shape: 'circle', radius: 290 }
+                },
+                Fung: {
+                    basic: { shape: 'line', range: 105, width: 72, extRange: 560 },
+                    q: { shape: 'circle', radius: 175 },
+                    e: { shape: 'none' }, // Rush -> no indicator
+                    f: { shape: 'none' }  // Self-buff -> no indicator
+                },
+                Ronald: {
+                    basic: { shape: 'cone', range: 135, arc: 1.2 },
+                    q: target.hasBall ? { shape: 'line', range: 560, width: 34 } : { shape: 'circle', radius: 150 },
+                    e: { shape: 'none' }, // Rush / stepovers -> no indicator
+                    f: { shape: 'circle', radius: 300 }
+                },
+                Inou: {
+                    basic: { shape: 'cone', range: 140, arc: 1.35 },
+                    q: { shape: 'dash', range: 260, width: 44 },
+                    e: { shape: 'line', range: 380, width: 52 },
+                    f: { shape: 'none' }
+                },
+                Mecca: {
+                    basic: target.ascended ? { shape: 'cone', range: 170, arc: 1.4 } : { shape: 'cone', range: 135, arc: 1.25 },
+                    q: { shape: 'line', range: target.ascended ? 440 : 210, width: 60 },
+                    e: { shape: 'dash', range: 280, width: 46 },
+                    f: { shape: 'circle', radius: 250 },
+                    g: { shape: 'none' }
+                },
+                Branson: {
+                    basic: { shape: 'line', range: 460, width: 26 },
+                    q: { shape: 'circle', radius: 250 },
+                    e: { shape: 'line', range: 520, width: 46 },
+                    f: { shape: 'line', range: 640, width: 95 }
+                },
+                Gormo: {
+                    basic: { shape: 'cone', range: 165, arc: 1.35 },
+                    q: { shape: 'circle', radius: 210 },
+                    e: { shape: 'line', range: 630, width: 64 },
+                    f: { shape: 'line', range: 680, width: 90 }
+                },
+                Zappa: {
+                    basic: { shape: 'line', range: 480, width: 24 },
+                    q: { shape: 'line', range: 560, width: 46 },
+                    e: { shape: 'dash', range: 320, width: 40 },
+                    f: { shape: 'circle', radius: 340 }
+                },
+                Rico: {
+                    basic: { shape: 'line', range: 560, width: 22 },
+                    q: { shape: 'circle', radius: 115 },
+                    e: { shape: 'dash', range: 220, width: 38 },
+                    f: { shape: 'line', range: 680, width: 38 }
+                },
+                Caskrice: {
+                    basic: { shape: 'line', range: 520, width: 28 },
+                    q: { shape: 'line', range: 580, width: 48 },
+                    e: { shape: 'circle', radius: 240 },
+                    f: { shape: 'line', range: 760, width: 42 },
+                    g: { shape: 'circle', radius: 260 }
+                },
+                Ambrose: {
+                    basic: { shape: 'cone', range: 130, arc: 1.2 },
+                    q: { shape: 'line', range: 500, width: 34 },
+                    e: { shape: 'dash', range: 260, width: 40 },
+                    f: { shape: 'circle', radius: 280 }
+                },
+                Yun: {
+                    basic: { shape: 'cone', range: 135, arc: 1.2 },
+                    q: { shape: 'line', range: 380, width: 36 },
+                    e: { shape: 'dash', range: 290, width: 42 },
+                    f: { shape: 'circle', radius: 220 }
+                },
+                Benjamin: {
+                    basic: { shape: 'cone', range: 140, arc: 1.3 },
+                    q: { shape: 'cone', range: 160, arc: 1.35 },
+                    e: { shape: 'circle', radius: 220 },
+                    f: { shape: 'circle', radius: 280 }
+                },
+                Faik: {
+                    basic: { shape: 'cone', range: 150, arc: 1.4 },
+                    q: { shape: 'dash', range: 240, width: 46 },
+                    e: { shape: 'circle', radius: 220 },
+                    f: { shape: 'none' }
+                },
+                Fletcher: {
+                    basic: { shape: 'line', range: 640, width: 20 },
+                    q: { shape: 'line', range: 600, width: 36 },
+                    e: { shape: 'line', range: 920, width: 26 },
+                    f: { shape: 'line', range: 820, width: 52 }
+                },
+                Steven: {
+                    basic: { shape: 'line', range: 580, width: 22 },
+                    q: { shape: 'line', range: 620, width: 34 },
+                    e: { shape: 'dash', range: 240, width: 38 },
+                    f: { shape: 'circle', radius: 260 }
+                },
+                Neo: {
+                    basic: { shape: 'line', range: 500, width: 24 },
+                    q: { shape: 'line', range: 560, width: 38 },
+                    e: { shape: 'dash', range: 260, width: 40 },
+                    f: { shape: 'circle', radius: 260 }
+                },
+                Paul: {
+                    basic: { shape: 'line', range: 540, width: 22 },
+                    q: { shape: 'line', range: 620, width: 32 },
+                    e: { shape: 'dash', range: 230, width: 38 },
+                    f: { shape: 'line', range: 720, width: 58 }
+                },
+                Darrick: {
+                    basic: { shape: 'line', range: 620, width: 20 },
+                    q: { shape: 'line', range: 720, width: 30 },
+                    e: { shape: 'dash', range: 210, width: 36 },
+                    f: { shape: 'line', range: 860, width: 44 }
+                },
+                Noob: {
+                    basic: { shape: 'cone', range: 125, arc: 1.3 },
+                    q: { shape: 'none' },
+                    e: { shape: 'line', range: 540, width: 36 },
+                    f: { shape: 'circle', radius: 240 }
+                },
+                Edgar: {
+                    basic: { shape: 'cone', range: 120, arc: 1.3 },
+                    q: { shape: 'dash', range: 240, width: 40 },
+                    e: { shape: 'none' },
+                    f: { shape: 'dash', range: 340, width: 52 }
+                },
+                Buster: {
+                    basic: { shape: 'cone', range: 135, arc: 1.35 },
+                    q: { shape: 'circle', radius: 200 },
+                    e: { shape: 'none' }, // Rush -> no indicator
+                    f: { shape: 'circle', radius: 240 }
+                },
+                Chimera: {
+                    basic: { shape: 'line', range: 460, width: 26 },
+                    q: { shape: 'line', range: 500, width: 36 },
+                    e: { shape: 'line', range: 480, width: 40 },
+                    f: { shape: 'circle', radius: 320 },
+                    g: { shape: 'none' }
+                }
+            };
+
+            if (map[cname] && map[cname][slot]) {
+                return map[cname][slot];
+            }
+
+            // Smart role-aware defaults for all remaining heroes (always fixed distance!)
+            const rangedSet = new Set(['Kai','Coolkidd','Don','Lune','Zeus','Karen','Ren','Cyrus','Lav','Max','Aurora','Everdawn','Gigi','Monza','Christian','Builderman','Glace','Melvin','Gamb','Acheron','Ash','Jimeka','Winston','Cole','Jeffrey']);
+            const dashEHeroes = new Set(['Kaiser','Light','Kenshi','Kujou','Ming','Li','Carlos','Vival','Bai','Ian','Gregory','Trent','Guest','Fred','Amir','BrunoAlexander','Cornelius']);
+            const rushEHeroes = new Set(['Tate','Nos','Mamba','Wesley','Austin','Apollo','RacingDuo','Lewis']);
+
+            if (slot === 'basic') {
+                return rangedSet.has(cname)
+                    ? { shape: 'line', range: 500, width: 26 }
+                    : { shape: 'cone', range: 140, arc: 1.3 };
+            }
+            if (slot === 'q') {
+                return rangedSet.has(cname)
+                    ? { shape: 'line', range: 540, width: 42 }
+                    : { shape: 'cone', range: 185, arc: 1.45 };
+            }
+            if (slot === 'e') {
+                if (rushEHeroes.has(cname)) return { shape: 'none' };
+                if (dashEHeroes.has(cname)) return { shape: 'dash', range: 260, width: 42 };
+                return rangedSet.has(cname)
+                    ? { shape: 'circle', radius: 210 }
+                    : { shape: 'dash', range: 240, width: 42 };
+            }
+            if (slot === 'f') {
+                return { shape: 'circle', radius: 270 };
+            }
+            if (slot === 'g') {
+                return { shape: 'none' };
+            }
+            return { shape: 'line', range: 300, width: 40 };
+        };
+
+        // Helper to draw any fixed-range indicator shape (line, cone, circle, dash)
+        function renderMobileIndicatorShape(ctx, px, py, ang, spec, col, fillCol, alpha) {
+            if (!spec || spec.shape === 'none') return;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = col;
+            ctx.fillStyle = fillCol;
+            ctx.lineWidth = 2.5;
+
+            if (spec.shape === 'circle') {
+                const rad = spec.radius || spec.range || 220;
+                ctx.beginPath();
+                ctx.arc(px, py, rad, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.setLineDash([10, 6]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                // Subtle inner center ring
+                ctx.globalAlpha = alpha * 0.45;
+                ctx.beginPath();
+                ctx.arc(px, py, Math.max(24, rad * 0.22), 0, Math.PI * 2);
+                ctx.stroke();
+            } else if (spec.shape === 'cone') {
+                const range = spec.range || 150;
+                const halfArc = (spec.arc || 1.3) / 2;
+                ctx.translate(px, py);
+                ctx.rotate(ang);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, range, -halfArc, halfArc);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else if (spec.shape === 'dash') {
+                const range = spec.range || 260;
+                const hw = (spec.width || 42) / 2;
+                ctx.translate(px, py);
+                ctx.rotate(ang);
+                // Dashed corridor
+                ctx.setLineDash([8, 6]);
+                ctx.beginPath();
+                ctx.rect(14, -hw * 0.65, Math.max(20, range - 14), hw * 1.3);
+                ctx.fill();
+                ctx.stroke();
+                ctx.setLineDash([]);
+                // Landing circle at exact fixed dash endpoint
+                ctx.beginPath();
+                ctx.arc(range, 0, hw, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                // 'line': clean rectangular skillshot corridor (no pointy arrow!)
+                const range = spec.range || 460;
+                const hw = (spec.width || 36) / 2;
+                ctx.translate(px, py);
+                ctx.rotate(ang);
+                ctx.beginPath();
+                ctx.roundRect(14, -hw, Math.max(20, range - 14), hw * 2, Math.min(hw, 10));
+                ctx.fill();
+                ctx.stroke();
+                // Optional extended dashed trajectory (e.g. Fung's missed-kick flying shoe!)
+                if (spec.extRange && spec.extRange > range) {
+                    ctx.globalAlpha = alpha * 0.55;
+                    ctx.setLineDash([8, 7]);
+                    ctx.beginPath();
+                    ctx.moveTo(range, 0);
+                    ctx.lineTo(spec.extRange, 0);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.arc(spec.extRange, 0, 10, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        // === 8. ON-CANVAS MOBILE AIM INDICATORS (FIXED-DISTANCE & SHAPE-ACCURATE) ===
         window.drawMobileAimIndicators = function(ctx) {
             if (!window.isMobileDeviceMode || typeof player === 'undefined' || !player || player.dead) return;
             const px = player.x - camera.x;
@@ -69776,80 +70090,38 @@ if (typeof module !== 'undefined' && module.exports) {
             // A) Held Ability Aim Indicator (Q / E / F / G)
             const abAim = window._mobileActiveAim;
             if (abAim) {
-                const ang = abAim.angle;
-                const range = 160 + (abAim.distRatio || 0.7) * 320;
+                const spec = abAim.spec || window.getMobileAbilityIndicatorSpec(player, abAim.slot);
+                if (!spec || spec.shape === 'none') return; // Rushes & self-buffs intentionally show no indicator
                 const isUlt = abAim.slot === 'f';
                 const col = abAim.cancelled ? '#ef4444' : (isUlt ? '#facc15' : '#38bdf8');
-                const fillCol = abAim.cancelled ? 'rgba(239, 68, 68, 0.14)' : (isUlt ? 'rgba(250, 204, 21, 0.14)' : 'rgba(56, 189, 248, 0.14)');
-
-                ctx.save();
-                // Range boundary circle
-                ctx.strokeStyle = col;
-                ctx.globalAlpha = 0.42;
-                ctx.lineWidth = 2;
-                ctx.setLineDash([8, 6]);
-                ctx.beginPath();
-                ctx.arc(px, py, range, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.setLineDash([]);
-
-                // Directional skillshot lane
-                ctx.globalAlpha = 0.85;
-                ctx.translate(px, py);
-                ctx.rotate(ang);
-                ctx.fillStyle = fillCol;
-                ctx.strokeStyle = col;
-                ctx.lineWidth = 2.5;
-                ctx.beginPath();
-                ctx.moveTo(22, -14);
-                ctx.lineTo(range - 26, -10);
-                ctx.lineTo(range - 26, -22);
-                ctx.lineTo(range + 4, 0);
-                ctx.lineTo(range - 26, 22);
-                ctx.lineTo(range - 26, 10);
-                ctx.lineTo(22, 14);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-
-                // Target reticle at tip
-                ctx.beginPath();
-                ctx.arc(range, 0, 24, 0, Math.PI * 2);
-                ctx.fillStyle = fillCol;
-                ctx.fill();
-                ctx.stroke();
-                ctx.restore();
+                const fillCol = abAim.cancelled ? 'rgba(239, 68, 68, 0.16)' : (isUlt ? 'rgba(250, 204, 21, 0.15)' : 'rgba(56, 189, 248, 0.15)');
+                renderMobileIndicatorShape(ctx, px, py, abAim.angle, spec, col, fillCol, 0.90);
                 return;
             }
 
-            // B) Basic Attack Aim Indicator (always shows crisp direction arrow while basic attacking or aiming on mobile)
+            // B) Basic Attack Aim Indicator (shows exact basic attack shape & fixed range while aiming/attacking)
             const aimAng = (typeof getMouseAimAngle === 'function') ? getMouseAimAngle(player.x, player.y) : (window._mobileAimAngle || 0);
-            const showFull = !!window._mobileBasicAiming;
-            const arrowLen = showFull ? 175 : 78;
+            const basicSpec = window.getMobileAbilityIndicatorSpec(player, 'basic');
             const col = window.autoAimEnabled ? '#38bdf8' : '#fde047';
+            const fillCol = window.autoAimEnabled ? 'rgba(56, 189, 248, 0.13)' : 'rgba(253, 224, 71, 0.13)';
 
-            ctx.save();
-            ctx.translate(px, py);
-            ctx.rotate(aimAng);
-            ctx.globalAlpha = showFull ? 0.85 : 0.48;
-            ctx.strokeStyle = col;
-            ctx.fillStyle = col;
-            ctx.lineWidth = showFull ? 3 : 2;
-            ctx.beginPath();
-            ctx.moveTo((player.radius || 20) + 8, 0);
-            ctx.lineTo(arrowLen, 0);
-            ctx.stroke();
+            if (window._mobileBasicAiming) {
+                renderMobileIndicatorShape(ctx, px, py, aimAng, basicSpec, col, fillCol, 0.85);
+            } else {
+                // Subtle lightweight facing pip when idle so player always knows facing direction without clutter
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.rotate(aimAng);
+                ctx.globalAlpha = 0.45;
+                ctx.fillStyle = col;
+                const r = (player.radius || 20) + 12;
+                ctx.beginPath();
+                ctx.arc(r, 0, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
 
-            // Arrowhead
-            ctx.beginPath();
-            ctx.moveTo(arrowLen + 10, 0);
-            ctx.lineTo(arrowLen - 6, -7);
-            ctx.lineTo(arrowLen - 6, 7);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-
-            // Subtle target lock ring if Auto Aim has a live target
+            // Target lock ring if Auto Aim has a live target
             if (window.autoAimEnabled && window._currentAutoAimTarget && !window._currentAutoAimTarget.dead) {
                 const tx = window._currentAutoAimTarget.x - camera.x;
                 const ty = window._currentAutoAimTarget.y - camera.y;
