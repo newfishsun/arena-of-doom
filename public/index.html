@@ -1710,6 +1710,99 @@
             </div>
         </div>
     </div>
+    <script id="earlyBootLoader">
+    (function() {
+        try {
+            // Safe polyfill for ctx.roundRect on older iOS Safari / mobile WebViews
+            if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+                CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h) {
+                    this.rect(x, y, w, h);
+                    return this;
+                };
+            }
+            var splash = document.getElementById('bootSplashOverlay');
+            var loadingStage = document.getElementById('bootLoadingStage');
+            var deviceStage = document.getElementById('bootDeviceStage');
+            var fillEl = document.getElementById('bootProgressFill');
+            var pctEl = document.getElementById('bootPercentText');
+            var statusEl = document.getElementById('bootStatusText');
+            var recPc = document.getElementById('recPcBadge');
+            var recMob = document.getElementById('recMobileBadge');
+
+            var savedMode = null;
+            try {
+                var s = sessionStorage.getItem('aod_device_mode');
+                if (s === 'pc' || s === 'mobile') savedMode = s;
+            } catch (_) {}
+
+            if (savedMode) {
+                window.isMobileDeviceMode = (savedMode === 'mobile');
+                document.body.classList.toggle('device-mobile', savedMode === 'mobile');
+                document.body.classList.toggle('device-pc', savedMode !== 'mobile');
+                if (splash) splash.style.display = 'none';
+                window._earlyBootDone = true;
+                return;
+            }
+
+            var ua = navigator.userAgent || '';
+            var iosIpad = (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            var isTouch = iosIpad || /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(ua) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+            if (isTouch) { if (recMob) recMob.style.display = 'inline-block'; }
+            else { if (recPc) recPc.style.display = 'inline-block'; }
+
+            // Early fallback setGameDeviceMode in case user taps before bottom script finishes
+            window.setGameDeviceMode = function(mode) {
+                window._pendingDeviceMode = mode;
+                var isMob = (mode === 'mobile');
+                window.isMobileDeviceMode = isMob;
+                document.body.classList.toggle('device-mobile', isMob);
+                document.body.classList.toggle('device-pc', !isMob);
+                try { sessionStorage.setItem('aod_device_mode', mode); } catch (_) {}
+                try { localStorage.setItem('aod_device_mode', mode); } catch (_) {}
+                if (splash) {
+                    splash.classList.add('boot-hidden');
+                    setTimeout(function() { splash.style.display = 'none'; }, 350);
+                }
+            };
+
+            var pct = 0;
+            var steps = [
+                { at: 0, text: 'Loading Arena Engine & Graphics...' },
+                { at: 24, text: 'Initializing 76 Heroes & Ability Kits...' },
+                { at: 52, text: 'Preparing Maps, Physics & AI...' },
+                { at: 78, text: 'Configuring Audio & Touch Drivers...' },
+                { at: 96, text: 'Finalizing Arena of DOOM...' }
+            ];
+            var tick = function() {
+                if (window._earlyBootDone) return;
+                var engineReady = !!window._bootControllerReady || document.readyState === 'complete';
+                pct = Math.min(engineReady ? 100 : 88, pct + (engineReady ? (6 + Math.random() * 8) : (3 + Math.random() * 4)));
+                var shown = Math.floor(pct);
+                if (fillEl) fillEl.style.width = shown + '%';
+                if (pctEl) pctEl.textContent = shown + '%';
+                if (statusEl) {
+                    var msg = steps[0].text;
+                    for (var i = 0; i < steps.length; i++) if (shown >= steps[i].at) msg = steps[i].text;
+                    statusEl.textContent = shown >= 100 ? 'Ready!' : msg;
+                }
+                if (pct < 100) {
+                    setTimeout(tick, 45);
+                } else {
+                    window._earlyBootDone = true;
+                    setTimeout(function() {
+                        if (loadingStage) loadingStage.style.display = 'none';
+                        if (deviceStage) deviceStage.style.display = 'flex';
+                    }, 180);
+                }
+            };
+            tick();
+        } catch (err) {
+            // Failsafe: never trap the user on the loading overlay
+            var sp = document.getElementById('bootSplashOverlay');
+            if (sp) sp.style.display = 'none';
+        }
+    })();
+    </script>
 
     <button type="button" id="deviceSwitchMenuBtn" onclick="window.reopenDeviceSelector()">🖥️ Mode: PC</button>
 
@@ -66201,7 +66294,7 @@
     </script>
 
     <!-- Multiplayer Scripts -->
-    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js" async></script>
     <script>
 /**
  * Multiplayer Manager for Hero Game
@@ -70228,11 +70321,15 @@ if (typeof module !== 'undefined' && module.exports) {
             }
         };
 
-        // Start boot flow now that every handler, joystick, button, and sync loop is fully initialized
-        if (savedSessionDevice) {
+        // Signal earlyBootLoader that full engine & mobile controllers are ready!
+        window._bootControllerReady = true;
+        if (window._pendingDeviceMode === 'pc' || window._pendingDeviceMode === 'mobile') {
+            window.setGameDeviceMode(window._pendingDeviceMode);
+            delete window._pendingDeviceMode;
+        } else if (savedSessionDevice) {
             if (splash) splash.style.display = 'none';
             window.setGameDeviceMode(savedSessionDevice);
-        } else {
+        } else if (!window._earlyBootDone && (!fillEl || fillEl.style.width === '' || fillEl.style.width === '0%')) {
             tickBootLoader();
         }
     })();
