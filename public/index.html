@@ -1388,30 +1388,34 @@
             display: block;
         }
 
-        /* Left Hand Movement Joystick */
+        /* Left Hand Floating 360° Movement Joystick */
         #mobMoveZone {
             position: fixed;
-            left: max(16px, env(safe-area-inset-left));
-            bottom: max(18px, env(safe-area-inset-bottom));
-            width: 174px;
-            height: 174px;
+            left: 0;
+            bottom: 0;
+            width: min(44vw, 310px);
+            height: min(52vh, 270px);
             pointer-events: auto;
             touch-action: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
         #mobMoveBase {
-            width: 140px;
-            height: 140px;
+            position: absolute;
+            left: max(28px, calc(env(safe-area-inset-left) + 20px));
+            bottom: max(26px, calc(env(safe-area-inset-bottom) + 18px));
+            width: 144px;
+            height: 144px;
             border-radius: 50%;
-            background: radial-gradient(circle, rgba(15, 23, 42, 0.32) 0%, rgba(15, 23, 42, 0.62) 100%);
+            background: radial-gradient(circle, rgba(15, 23, 42, 0.30) 0%, rgba(15, 23, 42, 0.60) 100%);
             border: 2.5px solid rgba(255, 255, 255, 0.28);
             box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(255, 255, 255, 0.08);
-            position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
+            transition: left 0.14s ease, top 0.14s ease, bottom 0.14s ease;
+            pointer-events: none;
+        }
+        #mobMoveBase.mob-joy-dragging {
+            transition: none;
         }
         #mobMoveKnob {
             width: 62px;
@@ -1674,8 +1678,8 @@
 
         /* Compact phone landscape scaling */
         @media (max-height: 500px), (max-width: 720px) {
-            #mobMoveZone { width: 152px; height: 152px; }
-            #mobMoveBase { width: 122px; height: 122px; }
+            #mobMoveZone { width: min(44vw, 260px); height: min(56vh, 230px); }
+            #mobMoveBase { width: 126px; height: 126px; }
             #mobMoveKnob { width: 54px; height: 54px; }
             #mobActionCluster { transform: scale(0.84); transform-origin: bottom right; }
             #mobCancelZone { bottom: max(224px, calc(env(safe-area-inset-bottom) + 218px)); }
@@ -54359,6 +54363,25 @@
                             window._currentlyUpdatingEntity = null;
                             if (isRemoteEnt) window._suppressOnlineFxCapture = false;
                         }
+                        // True 360° analog movement steering for mobile floating joystick (replaces rigid 8-way WASD snap)
+                        if (window.isMobileDeviceMode && e && e.isPlayer && !e.dead && window._mobileMoveVec) {
+                            const jx = window._mobileMoveVec.x || 0;
+                            const jy = window._mobileMoveVec.y || 0;
+                            const jMag = Math.hypot(jx, jy);
+                            if (jMag > 0.14) {
+                                const stepDx = e.x - movementStartX;
+                                const stepDy = e.y - movementStartY;
+                                const stepDist = Math.hypot(stepDx, stepDy);
+                                // Only smooth normal walking steps (not dashes/blinks/knockbacks which exceed normal step size)
+                                const effSpd = (typeof e.getEffectiveSpeed === 'function') ? e.getEffectiveSpeed() : (e.speed || 220);
+                                if (stepDist > 0.01 && stepDist <= Math.max(20, effSpd * dt * 1.45)) {
+                                    const analogScale = Math.min(1, jMag);
+                                    const nx = jx / jMag, ny = jy / jMag;
+                                    e.x = Math.max(20, Math.min(WORLD_SIZE - 20, movementStartX + nx * stepDist * analogScale));
+                                    e.y = Math.max(20, Math.min(WORLD_SIZE - 20, movementStartY + ny * stepDist * analogScale));
+                                }
+                            }
+                        }
                         clampDisplacedTargetsAfterStep(e);
                         // Universal AI Combat-Footwork Fallback: ensure no AI hero ever stands frozen when able to move (excluding stationary Practice Dummy, online proxies, and units being knocked back)
                         if (e && !e.isPlayer && !(typeof OnlinePlayerProxy !== 'undefined' && e instanceof OnlinePlayerProxy) && (!(gameMode && gameMode.includes('online')) || gameMode === '5v5_online') && !e.isTrainingPracticeDummy && !(gameMode === 'training' && trainingDummyMode === 'practice' && e === trainingDummy) && e.countsAsFFAHero === true && !e.dead && !(e instanceof FallenStatue) && !(e instanceof DefenseTower) && !(e instanceof MainTower)) {
@@ -69626,26 +69649,39 @@ if (typeof module !== 'undefined' && module.exports) {
         const moveKnob = document.getElementById('mobMoveKnob');
         let moveTouchId = null;
         let moveCenter = { x: 0, y: 0 };
-        const MAX_MOVE_R = 48;
+        const MAX_MOVE_R = 62;
 
         function setMoveKeysFromVec(nx, ny) {
             window._mobileMoveVec.x = nx;
             window._mobileMoveVec.y = ny;
-            const dead = 0.22;
+            const mag = Math.hypot(nx, ny);
+            const dead = 0.14;
             if (typeof keys !== 'undefined') {
-                keys.a = nx < -dead;
-                keys.d = nx > dead;
-                keys.w = ny < -dead;
-                keys.s = ny > dead;
+                // Keep WASD keys active for heroes that check keys directly, while 360° analog steering handles exact angle!
+                keys.a = mag > dead && nx < -0.25;
+                keys.d = mag > dead && nx > 0.25;
+                keys.w = mag > dead && ny < -0.25;
+                keys.s = mag > dead && ny > 0.25;
+                // Ensure at least one movement key is active whenever mag > dead so hero.input() moves smoothly
+                if (mag > dead && !keys.a && !keys.d && !keys.w && !keys.s) {
+                    if (Math.abs(nx) >= Math.abs(ny)) {
+                        if (nx >= 0) keys.d = true; else keys.a = true;
+                    } else {
+                        if (ny >= 0) keys.s = true; else keys.w = true;
+                    }
+                }
             }
-            // If right hand isn't actively aiming, steer default aim toward movement direction
-            if (!window._mobileActiveAim && !window._mobileBasicAiming && Math.hypot(nx, ny) > 0.35) {
-                window._mobileAimAngle = Math.atan2(ny, nx);
-            }
+            // Aim is strictly driven by the right-hand aim indicator (never overwritten by movement joystick!)
         }
 
         function resetMoveJoystick() {
             moveTouchId = null;
+            if (moveBase) {
+                moveBase.classList.remove('mob-joy-dragging');
+                moveBase.style.left = '';
+                moveBase.style.top = '';
+                moveBase.style.bottom = '';
+            }
             if (moveKnob) moveKnob.style.transform = 'translate(0px, 0px)';
             setMoveKeysFromVec(0, 0);
         }
@@ -69653,9 +69689,20 @@ if (typeof module !== 'undefined' && module.exports) {
         function handleMoveStart(id, clientX, clientY) {
             if (moveTouchId !== null) return;
             moveTouchId = id;
-            const rect = moveBase.getBoundingClientRect();
-            moveCenter.x = rect.left + rect.width / 2;
-            moveCenter.y = rect.top + rect.height / 2;
+            const zRect = moveZone.getBoundingClientRect();
+            const baseW = moveBase ? moveBase.offsetWidth || 144 : 144;
+            const half = baseW / 2;
+            // Float joystick base right under the user's thumb inside the left-hand movement zone!
+            const relX = Math.max(half + 6, Math.min(zRect.width - half - 6, clientX - zRect.left));
+            const relY = Math.max(half + 6, Math.min(zRect.height - half - 6, clientY - zRect.top));
+            if (moveBase) {
+                moveBase.classList.add('mob-joy-dragging');
+                moveBase.style.left = (relX - half) + 'px';
+                moveBase.style.top = (relY - half) + 'px';
+                moveBase.style.bottom = 'auto';
+            }
+            moveCenter.x = zRect.left + relX;
+            moveCenter.y = zRect.top + relY;
             handleMoveDrag(id, clientX, clientY);
         }
 
@@ -69864,9 +69911,11 @@ if (typeof module !== 'undefined' && module.exports) {
                 el.classList.add('mob-pressed');
 
                 if (slot === 'r') {
-                    // Gear casts immediately on tap
-                    pulseAbilityKey('r');
-                    return;
+                    const curGear = (typeof player !== 'undefined' && player) ? player.gear : (typeof selectedGear !== 'undefined' ? selectedGear : '');
+                    if (curGear !== 'blink' && curGear !== 'teleportation') {
+                        pulseAbilityKey('r');
+                        return;
+                    }
                 }
 
                 // Default aim direction: auto-aim target if enabled, otherwise current mobile aim angle
@@ -69880,21 +69929,27 @@ if (typeof module !== 'undefined' && module.exports) {
                     : { shape: 'line', range: 320, width: 44 };
                 window._mobileAimAngle = initAngle;
                 window._mobileAimDist = abSpec.range || abSpec.radius || 300;
+                const isHoldToCast = !!(abSpec && abSpec.holdToCast);
                 window._mobileActiveAim = {
                     slot,
                     angle: initAngle,
                     spec: abSpec,
+                    holdToCast: isHoldToCast,
                     cancelled: false
                 };
+                // Hold-to-charge abilities (like Gormo E/F, Fletcher E, Mecca E) begin charging immediately while held!
+                if (isHoldToCast && typeof keys !== 'undefined' && (slot in keys)) {
+                    keys[slot] = true;
+                }
                 if (cancelZone) {
-                    cancelZone.style.display = 'block';
+                    cancelZone.style.display = isHoldToCast ? 'none' : 'block';
                     cancelZone.classList.remove('mob-cancel-active');
                 }
                 showAimRing(center.x, center.y, 0, 0, false);
             };
 
             const dragAb = (id, clientX, clientY) => {
-                if (id !== touchId || slot === 'r' || !window._mobileActiveAim) return;
+                if (id !== touchId || !window._mobileActiveAim) return;
                 const dx = clientX - center.x;
                 const dy = clientY - center.y;
                 const dist = Math.hypot(dx, dy);
@@ -69902,15 +69957,24 @@ if (typeof module !== 'undefined' && module.exports) {
                 window._mobileActiveAim.cancelled = cancelled;
                 if (cancelZone) cancelZone.classList.toggle('mob-cancel-active', cancelled);
 
-                if (dist >= 10) {
+                const abSpec = window._mobileActiveAim.spec;
+                const isMovablePointer = !!(abSpec && (abSpec.shape === 'ground' || abSpec.movable));
+                if (dist >= 8) {
                     const ang = Math.atan2(dy, dx);
-                    const abSpec = window._mobileActiveAim.spec;
+                    const maxR = (abSpec && (abSpec.range || abSpec.radius)) ? (abSpec.range || abSpec.radius) : 340;
+                    const ratio = Math.min(1.0, dist / MAX_AIM_R);
+                    const targetDist = isMovablePointer ? Math.max(25, maxR * ratio) : maxR;
                     window._mobileAimAngle = ang;
-                    window._mobileAimDist = (abSpec && (abSpec.range || abSpec.radius)) ? (abSpec.range || abSpec.radius) : 300;
+                    window._mobileAimDist = targetDist;
                     window._mobileActiveAim.angle = ang;
+                    window._mobileActiveAim.dist = targetDist;
                     const clamped = Math.min(MAX_AIM_R, dist);
                     showAimRing(center.x, center.y, Math.cos(ang) * clamped, Math.sin(ang) * clamped, cancelled);
                 } else {
+                    if (isMovablePointer) {
+                        window._mobileAimDist = 40;
+                        window._mobileActiveAim.dist = 40;
+                    }
                     showAimRing(center.x, center.y, 0, 0, cancelled);
                 }
             };
@@ -69919,11 +69983,16 @@ if (typeof module !== 'undefined' && module.exports) {
                 if (id !== touchId) return;
                 touchId = null;
                 el.classList.remove('mob-pressed');
-                if (slot === 'r') return;
+                if (slot === 'r' && !window._mobileActiveAim) return;
                 const aimState = window._mobileActiveAim;
                 window._mobileActiveAim = null;
                 hideAimRing();
-                if (aimState && !aimState.cancelled) {
+                if (aimState && aimState.holdToCast) {
+                    // Release held charge key to fire the charged ability!
+                    if (typeof keys !== 'undefined' && (slot in keys)) {
+                        keys[slot] = false;
+                    }
+                } else if (aimState && !aimState.cancelled) {
                     pulseAbilityKey(slot);
                 }
             };
@@ -70092,7 +70161,7 @@ if (typeof module !== 'undefined' && module.exports) {
                 Wayne: {
                     basic: { shape: 'line', range: target.enhancedSpearTimer > 0 ? 175 : 155, width: 68 },
                     q: { shape: 'circle', radius: 640 },
-                    e: { shape: 'dash', range: 260, width: 42, canCrossWalls: true },
+                    e: { shape: 'blink', range: 260, aoeRadius: 28, canCrossWalls: true },
                     f: { shape: 'circle', radius: 290 }
                 },
                 Fung: {
@@ -70103,7 +70172,7 @@ if (typeof module !== 'undefined' && module.exports) {
                 },
                 Ronald: {
                     basic: { shape: 'cone', range: 135, arc: 1.2 },
-                    q: target.hasBall ? { shape: 'line', range: 560, width: 34 } : { shape: 'circle', radius: 150 },
+                    q: target.hasBall ? { shape: 'line', range: 560, width: 34, holdToCast: true } : { shape: 'circle', radius: 150 },
                     e: { shape: 'none' },
                     f: { shape: 'circle', radius: 300 }
                 },
@@ -70116,8 +70185,8 @@ if (typeof module !== 'undefined' && module.exports) {
                 Mecca: {
                     basic: target.ascended ? { shape: 'cone', range: 170, arc: 1.4 } : { shape: 'cone', range: 135, arc: 1.25 },
                     q: { shape: 'line', range: target.ascended ? 440 : 210, width: 60 },
-                    e: { shape: 'dash', range: 280, width: 46 },
-                    f: { shape: 'circle', radius: 250 },
+                    e: { shape: 'dash', range: 280, width: 46, holdToCast: true },
+                    f: { shape: 'ground', range: 460, aoeRadius: 105 },
                     g: { shape: 'none' }
                 },
                 Branson: {
@@ -70136,13 +70205,180 @@ if (typeof module !== 'undefined' && module.exports) {
                 Gormo: {
                     basic: { shape: 'cone', range: 165, arc: 1.35 },
                     q: { shape: 'circle', radius: 210 },
-                    e: { shape: 'line', range: 630, width: 64 },
-                    f: { shape: 'line', range: 680, width: 90 }
+                    e: { shape: 'line', range: 630, width: 64, holdToCast: true },
+                    f: { shape: 'line', range: 680, width: 90, holdToCast: true }
+                },
+                Gregory: {
+                    basic: { shape: 'line', range: 500, width: 26 },
+                    q: { shape: 'line', range: 520, width: 34 },
+                    e: { shape: 'none' }, // Keep Gregory's original built-in Time Travel indicator!
+                    f: { shape: 'circle', radius: 280 }
+                },
+                Fletcher: {
+                    basic: { shape: 'line', range: 640, width: 22 },
+                    q: { shape: 'line', range: 600, width: 36 },
+                    e: { shape: 'line', range: 920, width: 26, holdToCast: true },
+                    f: { shape: 'line', range: 820, width: 52 }
+                },
+                Steven: {
+                    basic: { shape: 'line', range: 580, width: 22 },
+                    q: { shape: 'line', range: 620, width: 34, holdToCast: true },
+                    e: { shape: 'dash', range: 240, width: 38, holdToCast: true },
+                    f: { shape: 'ground', range: 500, aoeRadius: 110, holdToCast: true }
+                },
+                Cole: {
+                    basic: { shape: 'line', range: 540, width: 24 },
+                    q: { shape: 'line', range: 580, width: 36 },
+                    e: { shape: 'dash', range: 260, width: 40, holdToCast: true },
+                    f: { shape: 'circle', radius: 260 }
+                },
+                Don: {
+                    basic: { shape: 'line', range: 520, width: 26 },
+                    q: { shape: 'line', range: 560, width: 40 },
+                    e: { shape: 'circle', radius: 230, holdToCast: true },
+                    f: { shape: 'circle', radius: 300, holdToCast: true }
+                },
+                Mamba: {
+                    basic: { shape: 'cone', range: 140, arc: 1.3 },
+                    q: { shape: 'cone', range: 175, arc: 1.4, holdToCast: true },
+                    e: { shape: 'none', holdToCast: true },
+                    f: { shape: 'circle', radius: 240 }
+                },
+                Cornelius: {
+                    basic: { shape: 'cone', range: 150, arc: 1.35 },
+                    q: { shape: 'line', range: 520, width: 44, holdToCast: true },
+                    e: { shape: 'dash', range: 260, width: 42 },
+                    f: { shape: 'circle', radius: 280 },
+                    g: { shape: 'none' }
+                },
+                Kujou: {
+                    basic: { shape: 'cone', range: 145, arc: 1.3 },
+                    q: { shape: 'cone', range: 180, arc: 1.4 },
+                    e: { shape: 'dash', range: 250, width: 42 },
+                    f: { shape: 'circle', radius: 260, holdToCast: true }
+                },
+                Noob: {
+                    basic: { shape: 'cone', range: 125, arc: 1.3 },
+                    q: { shape: 'none' },
+                    e: { shape: 'line', range: 700, width: 36 },
+                    f: { shape: 'circle', radius: 260 }
+                },
+                Tate: {
+                    basic: { shape: 'cone', range: 135, arc: 1.3 },
+                    q: { shape: 'none' },
+                    e: { shape: 'none' },
+                    f: { shape: 'none' }
+                },
+                Edgar: {
+                    basic: { shape: 'cone', range: 125, arc: 1.3 },
+                    q: { shape: 'dash', range: 240, width: 40 },
+                    e: { shape: 'none' },
+                    f: { shape: 'dash', range: 360, width: 52, holdToCast: true }
+                },
+                Aurora: {
+                    basic: { shape: 'line', range: 500, width: 24 },
+                    q: { shape: 'line', range: 520, width: 36 },
+                    e: { shape: 'ground', range: 460, aoeRadius: 80 },
+                    f: { shape: 'circle', radius: 280 }
+                },
+                Bai: {
+                    basic: { shape: 'cone', range: 140, arc: 1.3 },
+                    q: { shape: 'line', range: 460, width: 36 },
+                    e: { shape: 'ground', range: 420, aoeRadius: 95 },
+                    f: { shape: 'circle', radius: 260 }
+                },
+                BrunoAlexander: {
+                    basic: { shape: 'cone', range: 150, arc: 1.35 },
+                    q: { shape: 'line', range: 520, width: 38, holdToCast: true },
+                    e: { shape: 'dash', range: 260, width: 42 },
+                    f: { shape: 'ground', range: 520, aoeRadius: 110, holdToCast: true },
+                    g: { shape: 'ground', range: 480, aoeRadius: 90 }
+                },
+                Cyrus: {
+                    basic: { shape: 'line', range: 560, width: 22 },
+                    q: { shape: 'line', range: 600, width: 32 },
+                    e: { shape: 'ground', range: 500, aoeRadius: 85 },
+                    f: { shape: 'none' }
+                },
+                Glace: {
+                    basic: { shape: 'line', range: 500, width: 24 },
+                    q: { shape: 'ground', range: 480, aoeRadius: 90 },
+                    e: { shape: 'line', range: 520, width: 44 },
+                    f: { shape: 'circle', radius: 290 }
+                },
+                Jeffrey: {
+                    basic: { shape: 'line', range: 460, width: 24 },
+                    q: { shape: 'dash', range: 230, width: 38 },
+                    e: { shape: 'circle', radius: 220 },
+                    f: { shape: 'ground', range: 480, aoeRadius: 95 }
+                },
+                Karen: {
+                    basic: { shape: 'line', range: 500, width: 24 },
+                    q: { shape: 'ground', range: 500, aoeRadius: 85 },
+                    e: { shape: 'line', range: 520, width: 34 },
+                    f: { shape: 'circle', radius: 280 }
+                },
+                Nos: {
+                    basic: { shape: 'cone', range: 145, arc: 1.35 },
+                    q: { shape: 'circle', radius: 200 },
+                    e: { shape: 'none' },
+                    f: { shape: 'ground', range: 460, aoeRadius: 110 }
+                },
+                RacingDuo: {
+                    basic: { shape: 'line', range: 500, width: 26 },
+                    q: { shape: 'none' },
+                    e: { shape: 'none' },
+                    f: { shape: 'ground', range: 560, aoeRadius: 60 },
+                    g: { shape: 'none' }
+                },
+                Yun: {
+                    basic: { shape: 'cone', range: 135, arc: 1.25 },
+                    q: { shape: 'line', range: 380, width: 36 },
+                    e: { shape: 'dash', range: 290, width: 42 },
+                    f: { shape: 'ground', range: 440, aoeRadius: 105 }
+                },
+                Ambrose: {
+                    basic: { shape: 'cone', range: 130, arc: 1.2 },
+                    q: { shape: 'line', range: 500, width: 34 },
+                    e: { shape: 'blink', range: 260, aoeRadius: 28, canCrossWalls: true },
+                    f: { shape: 'circle', radius: 280 }
+                },
+                Noli: {
+                    basic: { shape: 'cone', range: 145, arc: 1.3 },
+                    q: { shape: 'line', range: 500, width: 34 },
+                    e: { shape: 'circle', radius: 220 },
+                    f: { shape: 'circle', radius: 260 },
+                    g: { shape: 'blink', range: 420, aoeRadius: 34, movable: true, canCrossWalls: true }
+                },
+                LightHero: {
+                    basic: { shape: 'cone', range: 145, arc: 1.35 },
+                    q: { shape: 'line', range: 560, width: 34 },
+                    e: { shape: 'dash', range: 260, width: 42 },
+                    f: { shape: 'circle', radius: 260 }
+                },
+                Paul: {
+                    basic: { shape: 'line', range: 600, width: 22 },
+                    q: { shape: 'line', range: 620, width: 32 },
+                    e: { shape: 'dash', range: 230, width: 38 },
+                    f: { shape: 'line', range: 720, width: 54 }
+                },
+                Builderman: {
+                    basic: { shape: 'line', range: 500, width: 24 },
+                    q: { shape: 'circle', radius: 150 },
+                    e: { shape: 'circle', radius: 140 },
+                    f: { shape: 'circle', radius: 260 }
+                },
+                Coolkidd: {
+                    basic: { shape: 'line', range: 500, width: 26 },
+                    q: { shape: 'line', range: 460, width: 34 },
+                    e: { shape: 'none' },
+                    f: { shape: 'circle', radius: 280 },
+                    g: { shape: 'none' }
                 },
                 Zappa: {
                     basic: { shape: 'line', range: 480, width: 24 },
                     q: { shape: 'line', range: 560, width: 46 },
-                    e: { shape: 'dash', range: 320, width: 40 },
+                    e: { shape: 'blink', range: 320, aoeRadius: 30, holdToCast: true, canCrossWalls: true },
                     f: { shape: 'circle', radius: 340 }
                 },
                 Rico: {
@@ -70185,6 +70421,12 @@ if (typeof module !== 'undefined' && module.exports) {
             if (AUTO_HERO_INDICATOR_SPECS[cname] && AUTO_HERO_INDICATOR_SPECS[cname][slot]) {
                 return AUTO_HERO_INDICATOR_SPECS[cname][slot];
             }
+            if (slot === 'r') {
+                const gName = p.gear || (typeof selectedGear !== 'undefined' ? selectedGear : '');
+                if (gName === 'blink') return { shape: 'blink', range: 260, aoeRadius: 28, canCrossWalls: true };
+                if (gName === 'teleportation') return { shape: 'ground', range: 620, aoeRadius: 48, movable: true };
+                return { shape: 'none' };
+            }
             if (slot === 'g') return { shape: 'none' };
             if (slot === 'f') return { shape: 'circle', radius: 250 };
             return { shape: 'line', range: 340, width: 34 };
@@ -70218,6 +70460,57 @@ if (typeof module !== 'undefined' && module.exports) {
                 ctx.closePath();
                 ctx.fill();
                 ctx.stroke();
+            } else if (spec.shape === 'blink' || spec.shape === 'ground') {
+                const maxRange = spec.range || 300;
+                const isMovable = (spec.shape === 'ground' || !!spec.movable);
+                const activeDist = (isMovable && window._mobileActiveAim && typeof window._mobileActiveAim.dist === 'number')
+                    ? Math.min(maxRange, window._mobileActiveAim.dist)
+                    : maxRange;
+                const destX = px + Math.cos(ang) * activeDist;
+                const destY = py + Math.sin(ang) * activeDist;
+                const retRad = spec.aoeRadius || (spec.shape === 'blink' ? 30 : 80);
+
+                // Subtle max-range outer boundary around player
+                ctx.globalAlpha = alpha * 0.36;
+                ctx.setLineDash([8, 6]);
+                ctx.beginPath();
+                ctx.arc(px, py, maxRange, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Check if a non-wall-crossing blink lands inside a wall -> turn RED
+                let blocked = false;
+                if (spec.shape === 'blink' && !spec.canCrossWalls && typeof player !== 'undefined' && player && typeof window.raycastMobileWall === 'function') {
+                    const ray = window.raycastMobileWall(player.x, player.y, ang, activeDist, player.radius || 18);
+                    if (ray.hit) blocked = true;
+                }
+                const dCol = blocked ? '#ef4444' : col;
+                const dFill = blocked ? 'rgba(239, 68, 68, 0.22)' : fillCol;
+
+                // Destination reticle directly at target location (NO dash path!)
+                ctx.globalAlpha = alpha;
+                ctx.strokeStyle = dCol;
+                ctx.fillStyle = dFill;
+                ctx.lineWidth = 2.8;
+                ctx.beginPath();
+                ctx.arc(destX, destY, retRad, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Crisp center crosshair / diamond at exact landing/target spot
+                ctx.beginPath();
+                if (spec.shape === 'blink') {
+                    const s = 10;
+                    ctx.moveTo(destX, destY - s); ctx.lineTo(destX + s, destY);
+                    ctx.lineTo(destX, destY + s); ctx.lineTo(destX - s, destY);
+                    ctx.closePath();
+                    ctx.fillStyle = dCol;
+                    ctx.fill();
+                } else {
+                    ctx.moveTo(destX - 11, destY); ctx.lineTo(destX + 11, destY);
+                    ctx.moveTo(destX, destY - 11); ctx.lineTo(destX, destY + 11);
+                    ctx.stroke();
+                }
             } else if (spec.shape === 'dash') {
                 const range = spec.range || 260;
                 const hw = (spec.width || 42) / 2;
