@@ -1546,27 +1546,24 @@
         #mobBtnBasic .mob-btn-icon {
             font-size: 36px;
         }
-        #mobAutoAimPill {
-            position: absolute;
-            top: -14px;
-            left: 50%;
-            transform: translateX(-50%);
-            white-space: nowrap;
-            font-size: 10px;
-            font-weight: 900;
-            letter-spacing: 0.05em;
-            padding: 2px 8px;
-            border-radius: 999px;
-            background: rgba(15, 23, 42, 0.92);
-            border: 1px solid rgba(148, 163, 184, 0.45);
+        /* Small Separate Auto Aim Toggle Button */
+        #mobBtnAutoAim {
+            width: 48px;
+            height: 48px;
+            right: 222px;
+            bottom: 186px;
+            background: radial-gradient(circle at 35% 30%, #334155 0%, #0f172a 100%);
+            border: 2px solid rgba(148, 163, 184, 0.65);
             color: #cbd5e1;
-            z-index: 6;
-            pointer-events: none;
         }
-        #mobBtnBasic.mob-autoaim-on #mobAutoAimPill {
-            background: #0284c7;
-            border-color: #bae6fd;
+        #mobBtnAutoAim .mob-btn-icon {
+            font-size: 18px;
+        }
+        #mobBtnAutoAim.mob-autoaim-on {
+            background: radial-gradient(circle at 35% 30%, #38bdf8 0%, #0369a1 100%);
+            border-color: #e0f2fe;
             color: #fff;
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.85), 0 4px 14px rgba(0, 0, 0, 0.5);
         }
 
         /* Large Spacious MOBA Arc: Q (Lower-Left), E (Upper-Left Diagonal), F (Top Ultimate), G (Outer-Left), R (Gear in Battle Spell slot) */
@@ -1711,7 +1708,7 @@
                     <span class="device-rec-badge" id="recMobileBadge">Recommended</span>
                     <div class="device-choice-icon">📱</div>
                     <div class="device-choice-name">Mobile Device (Phone / Tablet)</div>
-                    <div class="device-choice-sub">MOBA Touch controls (iOS &amp; Android)<br>Left joystick • Ability arc • Hold to aim • Double-tap Auto Aim</div>
+                    <div class="device-choice-sub">MOBA Touch controls (iOS &amp; Android)<br>Left joystick • Ability arc • Hold to aim • Dedicated Auto Aim button</div>
                 </button>
             </div>
         </div>
@@ -1825,10 +1822,15 @@
 
         <div id="mobActionCluster">
             <div class="mob-btn" id="mobBtnBasic" data-mob-slot="basic">
-                <div id="mobAutoAimPill">2x AUTO</div>
                 <div class="mob-btn-inner">
                     <span class="mob-btn-icon">⚔️</span>
                 </div>
+            </div>
+            <div class="mob-btn" id="mobBtnAutoAim" data-mob-slot="autoaim">
+                <div class="mob-btn-inner">
+                    <span class="mob-btn-icon">🎯</span>
+                </div>
+                <span class="mob-btn-key" id="mobAutoAimLabel">AUTO</span>
             </div>
             <div class="mob-btn" id="mobBtnQ" data-mob-slot="q">
                 <div class="mob-btn-inner">
@@ -69594,12 +69596,16 @@ if (typeof module !== 'undefined' && module.exports) {
                 }
             }
             const basicBtn = document.getElementById('mobBtnBasic');
-            const autoPill = document.getElementById('mobAutoAimPill');
+            const autoBtn = document.getElementById('mobBtnAutoAim');
+            const autoLbl = document.getElementById('mobAutoAimLabel');
             if (basicBtn) {
                 basicBtn.classList.toggle('mob-autoaim-on', !!window.autoAimEnabled);
             }
-            if (autoPill) {
-                autoPill.textContent = window.autoAimEnabled ? 'AUTO ON' : '2x AUTO';
+            if (autoBtn) {
+                autoBtn.classList.toggle('mob-autoaim-on', !!window.autoAimEnabled);
+            }
+            if (autoLbl) {
+                autoLbl.textContent = window.autoAimEnabled ? 'ON' : 'AUTO';
             }
         }
 
@@ -69785,19 +69791,23 @@ if (typeof module !== 'undefined' && module.exports) {
             window._mobileBasicAiming = false;
             if (typeof mouse !== 'undefined') mouse.down = false;
             hideAimRing();
+        }
 
-            // Quick double-tap detection (< 320ms between taps with minimal drag) -> Toggle Auto Aim!
-            const now = Date.now();
-            if (basicMaxDrag < 18) {
-                if (now - lastBasicTapMs <= 320) {
-                    lastBasicTapMs = 0;
-                    window.toggleMobileAutoAim();
-                } else {
-                    lastBasicTapMs = now;
-                }
-            } else {
-                lastBasicTapMs = 0;
-            }
+        // Dedicated small Auto Aim button (single tap toggles Auto Aim ON/OFF)
+        const mobAutoAimBtn = document.getElementById('mobBtnAutoAim');
+        if (mobAutoAimBtn) {
+            let lastAutoToggleMs = 0;
+            const triggerAutoToggle = (e) => {
+                if (e) e.preventDefault();
+                const now = Date.now();
+                if (now - lastAutoToggleMs < 220) return;
+                lastAutoToggleMs = now;
+                mobAutoAimBtn.classList.add('mob-pressed');
+                setTimeout(() => mobAutoAimBtn.classList.remove('mob-pressed'), 120);
+                window.toggleMobileAutoAim();
+            };
+            mobAutoAimBtn.addEventListener('touchstart', triggerAutoToggle, { passive: false });
+            mobAutoAimBtn.addEventListener('mousedown', triggerAutoToggle);
         }
 
         if (basicBtn) {
@@ -70030,35 +70040,71 @@ if (typeof module !== 'undefined' && module.exports) {
             return Math.max(0.55, minForWorld, Math.min(0.84, Math.min(fitW, fitH)));
         };
 
-        // === 7. ACCURATE FIXED-RANGE, MULTI-SHAPE PER-HERO INDICATOR SPECS ===
-        // Shapes: 'line' (rectangular lane), 'cone' (melee/fan wedge), 'circle' (centered AoE ring), 'dash' (corridor + landing ring), 'none' (rushes & self-buffs)
+        // === 7. SOURCE-VERIFIED PER-HERO INDICATOR SPECS + WALL RAYCASTING ===
+        const AUTO_HERO_INDICATOR_SPECS = {"Paul":{"basic":{"shape":"line","range":800,"width":30},"q":{"shape":"line","range":520,"width":30},"e":{"shape":"line","range":520,"width":30},"f":{"shape":"none"}},"Lune":{"basic":{"shape":"line","range":900,"width":30},"q":{"shape":"line","range":520,"width":30},"e":{"shape":"cone","range":140,"arc":1.3},"f":{"shape":"dash","range":110,"width":42}},"Everdawn":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"none"},"e":{"shape":"none"},"f":{"shape":"none"},"g":{"shape":"none"}},"BrunoAlexander":{"basic":{"shape":"line","range":900,"width":30},"q":{"shape":"dash","range":180,"width":42},"e":{"shape":"line","range":520,"width":30},"f":{"shape":"line","range":520,"width":30},"g":{"shape":"line","range":1100,"width":30}},"Noob":{"basic":{"shape":"dash","range":110,"width":42},"q":{"shape":"none"},"e":{"shape":"line","range":1000,"width":30},"f":{"shape":"circle","radius":650}},"Kaiser":{"basic":{"shape":"cone","range":140,"arc":1.3},"q":{"shape":"line","range":1000,"width":30},"e":{"shape":"dash","range":240,"width":42},"f":{"shape":"circle","radius":220},"g":{"shape":"none"}},"Tate":{"basic":{"shape":"line","range":350,"width":30},"q":{"shape":"none"},"e":{"shape":"none"},"f":{"shape":"none"}},"Edgar":{"basic":{"shape":"line","range":200,"width":30},"q":{"shape":"none"},"e":{"shape":"none"}},"Sentry":{"basic":{"shape":"line","range":500,"width":30},"q":{"shape":"line","range":360,"width":36},"e":{"shape":"none"},"f":{"shape":"line","range":360,"width":36}},"Tripmine":{"basic":{"shape":"line","range":500,"width":30},"q":{"shape":"line","range":360,"width":36},"e":{"shape":"none"},"f":{"shape":"line","range":360,"width":36}},"Builderman":{"basic":{"shape":"line","range":500,"width":30},"q":{"shape":"line","range":360,"width":36},"e":{"shape":"none"},"f":{"shape":"line","range":360,"width":36}},"LightHero":{"basic":{"shape":"line","range":260,"width":30}},"Mamba":{"basic":{"shape":"cone","range":200,"arc":1.3},"f":{"shape":"circle","radius":250}},"Acheron":{"q":{"shape":"line","range":360,"width":36},"e":{"shape":"none"},"f":{"shape":"none"}},"Ming":{"basic":{"shape":"cone","range":140,"arc":1.3},"q":{"shape":"cone","range":140,"arc":1.3},"e":{"shape":"line","range":1000,"width":30},"f":{"shape":"line","range":360,"width":36},"g":{"shape":"dash","range":240,"width":42}},"Nos":{"basic":{"shape":"cone","range":120,"arc":1.3},"q":{"shape":"none"},"e":{"shape":"none"},"f":{"shape":"none"}},"Glace":{"basic":{"shape":"line","range":1000,"width":30},"q":{"shape":"none"},"e":{"shape":"line","range":360,"width":36},"f":{"shape":"line","range":1100,"width":30}},"Carlos":{"basic":{"shape":"cone","range":200,"arc":1.3},"q":{"shape":"dash","range":250,"width":42},"e":{"shape":"none"},"f":{"shape":"line","range":360,"width":36}},"Gormo":{"basic":{"shape":"cone","range":140,"arc":1.3},"q":{"shape":"none"},"e":{"shape":"none"},"f":{"shape":"none"}},"Ian":{"basic":{"shape":"none"},"e":{"shape":"none"},"f":{"shape":"none"}},"Wesley":{"basic":{"shape":"line","range":400,"width":30},"q":{"shape":"line","range":180,"width":30},"e":{"shape":"none"},"f":{"shape":"none"}},"Gamb":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"none"},"e":{"shape":"none"},"f":{"shape":"none"},"g":{"shape":"none"}},"Neo":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"line","range":360,"width":36},"e":{"shape":"none"},"f":{"shape":"circle","radius":220},"g":{"shape":"none"}},"Buster":{"basic":{"shape":"line","range":300,"width":30},"q":{"shape":"none"},"e":{"shape":"dash","range":250,"width":42},"f":{"shape":"none"},"g":{"shape":"circle","radius":500}},"Melvin":{"basic":{"shape":"line","range":350,"width":30},"q":{"shape":"none"},"e":{"shape":"dash","range":200,"width":42},"f":{"shape":"circle","radius":220}},"Ren":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"line","range":500,"width":30},"e":{"shape":"dash","range":200,"width":42},"f":{"shape":"line","range":800,"width":30}},"Li":{"basic":{"shape":"dash","range":110,"width":42},"q":{"shape":"cone","range":160,"arc":1.3},"e":{"shape":"cone","range":180,"arc":1.3},"f":{"shape":"none"}},"Lav":{"basic":{"shape":"cone","range":100,"arc":1.3},"q":{"shape":"none"},"e":{"shape":"line","range":350,"width":30},"f":{"shape":"circle","radius":280}},"Max":{"basic":{"shape":"cone","range":130,"arc":1.3},"q":{"shape":"line","range":750,"width":30},"e":{"shape":"none"},"f":{"shape":"none"},"g":{"shape":"none"}},"Benjamin":{"basic":{"shape":"cone","range":160,"arc":1.3},"q":{"shape":"none"},"e":{"shape":"cone","range":200,"arc":1.3},"f":{"shape":"circle","radius":220}},"Kenshi":{"basic":{"shape":"cone","range":110,"arc":1.3},"q":{"shape":"line","range":360,"width":36},"e":{"shape":"dash","range":300,"width":42},"f":{"shape":"none"}},"Gigi":{"basic":{"shape":"line","range":300,"width":30},"q":{"shape":"line","range":360,"width":36},"e":{"shape":"none"},"f":{"shape":"none"}},"Yun":{"basic":{"shape":"dash","range":110,"width":42},"q":{"shape":"cone","range":220,"arc":1.3},"e":{"shape":"dash","range":240,"width":42},"f":{"shape":"cone","range":300,"arc":1.3}},"RacingDuo":{"basic":{"shape":"line","range":600,"width":30},"q":{"shape":"none"},"e":{"shape":"line","range":500,"width":30},"f":{"shape":"none"},"g":{"shape":"none"}},"Fred":{"basic":{"shape":"cone","range":150,"arc":1.3},"q":{"shape":"none"},"e":{"shape":"none"},"f":{"shape":"none"}},"Noli":{"q":{"shape":"none"},"f":{"shape":"none"},"g":{"shape":"dash","range":240,"width":42}},"Coolkidd":{"basic":{"shape":"line","range":500,"width":30},"q":{"shape":"line","range":400,"width":30},"e":{"shape":"none"},"f":{"shape":"line","range":360,"width":36},"g":{"shape":"none"}},"Vival":{"basic":{"shape":"circle","radius":250},"q":{"shape":"dash","range":300,"width":42},"e":{"shape":"line","range":360,"width":36},"f":{"shape":"line","range":600,"width":30},"g":{"shape":"none"}},"Gregory":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"dash","range":240,"width":42},"e":{"shape":"none"},"f":{"shape":"dash","range":110,"width":42}},"Bai":{"basic":{"shape":"cone","range":150,"arc":1.3},"q":{"shape":"cone","range":220,"arc":1.3},"e":{"shape":"dash","range":240,"width":42},"f":{"shape":"line","range":1100,"width":30}},"Apollo":{"basic":{"shape":"cone","range":140,"arc":1.3}},"Zeus":{"basic":{"shape":"line","range":600,"width":30},"q":{"shape":"dash","range":110,"width":42},"e":{"shape":"line","range":1100,"width":30},"f":{"shape":"none"}},"Kujou":{"basic":{"shape":"cone","range":140,"arc":1.3},"q":{"shape":"none"},"e":{"shape":"dash","range":240,"width":42}},"BountyHunter":{"basic":{"shape":"circle","radius":220},"q":{"shape":"none"},"e":{"shape":"line","range":520,"width":30},"f":{"shape":"circle","radius":220}},"Karen":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"circle","radius":220},"e":{"shape":"none"},"f":{"shape":"line","range":650,"width":30}},"Caskrice":{"basic":{"shape":"line","range":450,"width":30},"q":{"shape":"dash","range":110,"width":42},"e":{"shape":"line","range":520,"width":30},"f":{"shape":"cone","range":140,"arc":1.3},"g":{"shape":"cone","range":165,"arc":1.3}},"Jeffrey":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"dash","range":110,"width":42},"e":{"shape":"none"},"f":{"shape":"none"}},"Don":{"basic":{"shape":"line","range":350,"width":30},"q":{"shape":"line","range":500,"width":30}},"CC850Minion":{"basic":{"shape":"line","range":1100,"width":30},"q":{"shape":"dash","range":240,"width":42},"e":{"shape":"dash","range":240,"width":42},"f":{"shape":"line","range":360,"width":36},"g":{"shape":"line","range":360,"width":36}},"Christian":{"basic":{"shape":"line","range":1100,"width":30},"q":{"shape":"dash","range":110,"width":42},"e":{"shape":"dash","range":240,"width":42},"f":{"shape":"line","range":360,"width":36},"g":{"shape":"line","range":360,"width":36}},"Faik":{"f":{"shape":"circle","radius":220}},"Fletcher":{"basic":{"shape":"line","range":1100,"width":30},"q":{"shape":"none"},"e":{"shape":"dash","range":240,"width":42},"f":{"shape":"none"}},"Darrick":{"basic":{"shape":"line","range":520,"width":30}},"Trent":{"q":{"shape":"cone","range":140,"arc":1.3},"e":{"shape":"cone","range":140,"arc":1.3},"f":{"shape":"cone","range":120,"arc":1.3},"g":{"shape":"dash","range":240,"width":42}},"Cole":{"basic":{"shape":"line","range":780,"width":30},"q":{"shape":"line","range":380,"width":30},"e":{"shape":"none"}},"Rico":{"basic":{"shape":"none"},"q":{"shape":"line","range":520,"width":30},"e":{"shape":"none"},"f":{"shape":"none"}},"Guest":{"basic":{"shape":"circle","radius":220},"q":{"shape":"none"},"e":{"shape":"none"},"f":{"shape":"none"},"g":{"shape":"none"}},"Jimeka":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"line","range":520,"width":30},"e":{"shape":"none"},"f":{"shape":"line","range":520,"width":30},"g":{"shape":"dash","range":200,"width":42}},"Dayum":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"cone","range":200,"arc":1.3},"e":{"shape":"circle","radius":300},"f":{"shape":"circle","radius":110},"g":{"shape":"none"}},"MainTower":{"basic":{"shape":"cone","range":130,"arc":1.3},"f":{"shape":"none"},"g":{"shape":"none"}},"Ash":{"basic":{"shape":"cone","range":130,"arc":1.3},"f":{"shape":"none"},"g":{"shape":"none"}},"Wayne":{"basic":{"shape":"circle","radius":220},"q":{"shape":"circle","radius":220},"e":{"shape":"dash","range":260,"width":42},"f":{"shape":"none"}},"Branson":{"basic":{"shape":"none"}},"Fung":{"basic":{"shape":"line","range":520,"width":30},"q":{"shape":"circle","radius":175},"e":{"shape":"none"},"f":{"shape":"none"}},"Cyrus":{"basic":{"shape":"circle","radius":300},"q":{"shape":"line","range":360,"width":36},"e":{"shape":"circle","radius":150}},"Austin":{"basic":{"shape":"circle","radius":250},"q":{"shape":"none"},"e":{"shape":"cone","range":320,"arc":1.3},"f":{"shape":"none"}},"Winston":{"basic":{"shape":"line","range":520,"width":30}},"Steven":{"basic":{"shape":"cone","range":120,"arc":1.3},"q":{"shape":"none"},"e":{"shape":"circle","radius":110},"f":{"shape":"dash","range":110,"width":42}}};
+
+        // Raycast against mapWalls, ricoExpandedBoxes, and map borders so dashes turn RED when blocked by walls!
+        window.raycastMobileWall = function(startX, startY, ang, maxRange, radius) {
+            const step = 10;
+            const r = Math.max(10, radius || 18);
+            const ws = (typeof WORLD_SIZE === 'number' && WORLD_SIZE > 0) ? WORLD_SIZE : 5000;
+            const walls = (typeof mapWalls !== 'undefined' && Array.isArray(mapWalls)) ? mapWalls : [];
+            const rBoxes = (typeof ricoExpandedBoxes !== 'undefined' && Array.isArray(ricoExpandedBoxes)) ? ricoExpandedBoxes : [];
+            const cosA = Math.cos(ang), sinA = Math.sin(ang);
+
+            for (let d = 18; d <= maxRange; d += step) {
+                const nx = startX + cosA * d;
+                const ny = startY + sinA * d;
+                if (nx <= r || nx >= ws - r || ny <= r || ny >= ws - r) {
+                    return { hit: true, hitDist: Math.max(18, d - step) };
+                }
+                for (let i = 0; i < walls.length; i++) {
+                    const w = walls[i];
+                    if (!w) continue;
+                    const hw = (w.width || w.w || 0) / 2 + r;
+                    const hh = (w.height || w.h || 0) / 2 + r;
+                    if (Math.abs(nx - w.x) <= hw && Math.abs(ny - w.y) <= hh) {
+                        return { hit: true, hitDist: Math.max(18, d - step) };
+                    }
+                }
+                for (let i = 0; i < rBoxes.length; i++) {
+                    const rb = rBoxes[i];
+                    if (!rb || rb.del) continue;
+                    const hs = (rb.halfSize || 115) + r;
+                    if (Math.abs(nx - rb.x) <= hs && Math.abs(ny - rb.y) <= hs) {
+                        return { hit: true, hitDist: Math.max(18, d - step) };
+                    }
+                }
+            }
+            return { hit: false, hitDist: maxRange };
+        };
+
         window.getMobileAbilityIndicatorSpec = function(p, slot) {
             if (!p) return { shape: 'line', range: 260, width: 40 };
-            // Chimera mirrors the copied hero's exact indicator for basic/q/e
             let target = p;
             if (p.constructor && p.constructor.name === 'Chimera' && p.copiedAvatar && (slot === 'basic' || slot === 'q' || slot === 'e')) {
                 target = p.copiedAvatar;
             }
             const cname = (target.constructor && target.constructor.name) ? target.constructor.name : '';
 
-            // Hero-specific exact specs (accurate ranges & shapes; rushes have shape: 'none')
-            const map = {
+            // Exact hand-verified overrides for complex/stateful/dev heroes (takes priority over auto-extracted table)
+            const overrides = {
                 Wayne: {
                     basic: { shape: 'line', range: target.enhancedSpearTimer > 0 ? 175 : 155, width: 68 },
                     q: { shape: 'circle', radius: 640 },
-                    e: { shape: 'dash', range: 260, width: 42 },
+                    e: { shape: 'dash', range: 260, width: 42, canCrossWalls: true },
                     f: { shape: 'circle', radius: 290 }
                 },
                 Fung: {
                     basic: { shape: 'line', range: 105, width: 72, extRange: 560 },
                     q: { shape: 'circle', radius: 175 },
-                    e: { shape: 'none' }, // Rush -> no indicator
-                    f: { shape: 'none' }  // Self-buff -> no indicator
+                    e: { shape: 'none' },
+                    f: { shape: 'none' }
                 },
                 Ronald: {
                     basic: { shape: 'cone', range: 135, arc: 1.2 },
                     q: target.hasBall ? { shape: 'line', range: 560, width: 34 } : { shape: 'circle', radius: 150 },
-                    e: { shape: 'none' }, // Rush / stepovers -> no indicator
+                    e: { shape: 'none' },
                     f: { shape: 'circle', radius: 300 }
                 },
                 Inou: {
@@ -70079,6 +70125,13 @@ if (typeof module !== 'undefined' && module.exports) {
                     q: { shape: 'circle', radius: 250 },
                     e: { shape: 'line', range: 520, width: 46 },
                     f: { shape: 'line', range: 640, width: 95 }
+                },
+                Kaiser: {
+                    basic: { shape: 'cone', range: 140, arc: 1.3 },
+                    q: { shape: 'line', range: 1000, width: 32 },
+                    e: { shape: 'dash', range: 240, width: 42 },
+                    f: { shape: 'circle', radius: 220 },
+                    g: { shape: 'none' }
                 },
                 Gormo: {
                     basic: { shape: 'cone', range: 165, arc: 1.35 },
@@ -70105,76 +70158,16 @@ if (typeof module !== 'undefined' && module.exports) {
                     f: { shape: 'line', range: 760, width: 42 },
                     g: { shape: 'circle', radius: 260 }
                 },
-                Ambrose: {
-                    basic: { shape: 'cone', range: 130, arc: 1.2 },
-                    q: { shape: 'line', range: 500, width: 34 },
-                    e: { shape: 'dash', range: 260, width: 40 },
-                    f: { shape: 'circle', radius: 280 }
-                },
-                Yun: {
-                    basic: { shape: 'cone', range: 135, arc: 1.2 },
-                    q: { shape: 'line', range: 380, width: 36 },
-                    e: { shape: 'dash', range: 290, width: 42 },
-                    f: { shape: 'circle', radius: 220 }
-                },
-                Benjamin: {
-                    basic: { shape: 'cone', range: 140, arc: 1.3 },
-                    q: { shape: 'cone', range: 160, arc: 1.35 },
-                    e: { shape: 'circle', radius: 220 },
-                    f: { shape: 'circle', radius: 280 }
-                },
                 Faik: {
                     basic: { shape: 'cone', range: 150, arc: 1.4 },
-                    q: { shape: 'dash', range: 240, width: 46 },
+                    q: { shape: 'none' },
                     e: { shape: 'circle', radius: 220 },
                     f: { shape: 'none' }
-                },
-                Fletcher: {
-                    basic: { shape: 'line', range: 640, width: 20 },
-                    q: { shape: 'line', range: 600, width: 36 },
-                    e: { shape: 'line', range: 920, width: 26 },
-                    f: { shape: 'line', range: 820, width: 52 }
-                },
-                Steven: {
-                    basic: { shape: 'line', range: 580, width: 22 },
-                    q: { shape: 'line', range: 620, width: 34 },
-                    e: { shape: 'dash', range: 240, width: 38 },
-                    f: { shape: 'circle', radius: 260 }
-                },
-                Neo: {
-                    basic: { shape: 'line', range: 500, width: 24 },
-                    q: { shape: 'line', range: 560, width: 38 },
-                    e: { shape: 'dash', range: 260, width: 40 },
-                    f: { shape: 'circle', radius: 260 }
-                },
-                Paul: {
-                    basic: { shape: 'line', range: 540, width: 22 },
-                    q: { shape: 'line', range: 620, width: 32 },
-                    e: { shape: 'dash', range: 230, width: 38 },
-                    f: { shape: 'line', range: 720, width: 58 }
-                },
-                Darrick: {
-                    basic: { shape: 'line', range: 620, width: 20 },
-                    q: { shape: 'line', range: 720, width: 30 },
-                    e: { shape: 'dash', range: 210, width: 36 },
-                    f: { shape: 'line', range: 860, width: 44 }
-                },
-                Noob: {
-                    basic: { shape: 'cone', range: 125, arc: 1.3 },
-                    q: { shape: 'none' },
-                    e: { shape: 'line', range: 540, width: 36 },
-                    f: { shape: 'circle', radius: 240 }
-                },
-                Edgar: {
-                    basic: { shape: 'cone', range: 120, arc: 1.3 },
-                    q: { shape: 'dash', range: 240, width: 40 },
-                    e: { shape: 'none' },
-                    f: { shape: 'dash', range: 340, width: 52 }
                 },
                 Buster: {
                     basic: { shape: 'cone', range: 135, arc: 1.35 },
                     q: { shape: 'circle', radius: 200 },
-                    e: { shape: 'none' }, // Rush -> no indicator
+                    e: { shape: 'none' },
                     f: { shape: 'circle', radius: 240 }
                 },
                 Chimera: {
@@ -70186,42 +70179,18 @@ if (typeof module !== 'undefined' && module.exports) {
                 }
             };
 
-            if (map[cname] && map[cname][slot]) {
-                return map[cname][slot];
+            if (overrides[cname] && overrides[cname][slot]) {
+                return overrides[cname][slot];
             }
-
-            // Smart role-aware defaults for all remaining heroes (always fixed distance!)
-            const rangedSet = new Set(['Kai','Coolkidd','Don','Lune','Zeus','Karen','Ren','Cyrus','Lav','Max','Aurora','Everdawn','Gigi','Monza','Christian','Builderman','Glace','Melvin','Gamb','Acheron','Ash','Jimeka','Winston','Cole','Jeffrey']);
-            const dashEHeroes = new Set(['Kaiser','Light','Kenshi','Kujou','Ming','Li','Carlos','Vival','Bai','Ian','Gregory','Trent','Guest','Fred','Amir','BrunoAlexander','Cornelius']);
-            const rushEHeroes = new Set(['Tate','Nos','Mamba','Wesley','Austin','Apollo','RacingDuo','Lewis']);
-
-            if (slot === 'basic') {
-                return rangedSet.has(cname)
-                    ? { shape: 'line', range: 500, width: 26 }
-                    : { shape: 'cone', range: 140, arc: 1.3 };
+            if (AUTO_HERO_INDICATOR_SPECS[cname] && AUTO_HERO_INDICATOR_SPECS[cname][slot]) {
+                return AUTO_HERO_INDICATOR_SPECS[cname][slot];
             }
-            if (slot === 'q') {
-                return rangedSet.has(cname)
-                    ? { shape: 'line', range: 540, width: 42 }
-                    : { shape: 'cone', range: 185, arc: 1.45 };
-            }
-            if (slot === 'e') {
-                if (rushEHeroes.has(cname)) return { shape: 'none' };
-                if (dashEHeroes.has(cname)) return { shape: 'dash', range: 260, width: 42 };
-                return rangedSet.has(cname)
-                    ? { shape: 'circle', radius: 210 }
-                    : { shape: 'dash', range: 240, width: 42 };
-            }
-            if (slot === 'f') {
-                return { shape: 'circle', radius: 270 };
-            }
-            if (slot === 'g') {
-                return { shape: 'none' };
-            }
-            return { shape: 'line', range: 300, width: 40 };
+            if (slot === 'g') return { shape: 'none' };
+            if (slot === 'f') return { shape: 'circle', radius: 250 };
+            return { shape: 'line', range: 340, width: 34 };
         };
 
-        // Helper to draw any fixed-range indicator shape (line, cone, circle, dash)
+        // Helper to draw fixed-range indicator shapes with wall-blocked RED warning on dashes!
         function renderMobileIndicatorShape(ctx, px, py, ang, spec, col, fillCol, alpha) {
             if (!spec || spec.shape === 'none') return;
             ctx.save();
@@ -70238,11 +70207,6 @@ if (typeof module !== 'undefined' && module.exports) {
                 ctx.setLineDash([10, 6]);
                 ctx.stroke();
                 ctx.setLineDash([]);
-                // Subtle inner center ring
-                ctx.globalAlpha = alpha * 0.45;
-                ctx.beginPath();
-                ctx.arc(px, py, Math.max(24, rad * 0.22), 0, Math.PI * 2);
-                ctx.stroke();
             } else if (spec.shape === 'cone') {
                 const range = spec.range || 150;
                 const halfArc = (spec.arc || 1.3) / 2;
@@ -70257,20 +70221,54 @@ if (typeof module !== 'undefined' && module.exports) {
             } else if (spec.shape === 'dash') {
                 const range = spec.range || 260;
                 const hw = (spec.width || 42) / 2;
+                const pRef = (typeof player !== 'undefined' && player) ? player : null;
+                const ray = (!spec.canCrossWalls && pRef && typeof window.raycastMobileWall === 'function')
+                    ? window.raycastMobileWall(pRef.x, pRef.y, ang, range, pRef.radius || 20)
+                    : { hit: false, hitDist: range };
+
                 ctx.translate(px, py);
                 ctx.rotate(ang);
-                // Dashed corridor
-                ctx.setLineDash([8, 6]);
-                ctx.beginPath();
-                ctx.rect(14, -hw * 0.65, Math.max(20, range - 14), hw * 1.3);
-                ctx.fill();
-                ctx.stroke();
-                ctx.setLineDash([]);
-                // Landing circle at exact fixed dash endpoint
-                ctx.beginPath();
-                ctx.arc(range, 0, hw, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
+
+                if (ray.hit) {
+                    // Wall blocks dash -> turn indicator RED and show exact wall-stop ring!
+                    const redCol = '#ef4444';
+                    const redFill = 'rgba(239, 68, 68, 0.20)';
+                    ctx.strokeStyle = redCol;
+                    ctx.fillStyle = redFill;
+                    ctx.setLineDash([8, 6]);
+                    ctx.beginPath();
+                    ctx.rect(14, -hw * 0.62, Math.max(10, ray.hitDist - 14), hw * 1.24);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Faded blocked remainder behind wall
+                    ctx.globalAlpha = alpha * 0.35;
+                    ctx.beginPath();
+                    ctx.rect(ray.hitDist, -hw * 0.5, Math.max(0, range - ray.hitDist), hw);
+                    ctx.stroke();
+                    ctx.globalAlpha = alpha;
+                    ctx.setLineDash([]);
+                    // Red wall-impact landing ring + X
+                    ctx.beginPath();
+                    ctx.arc(ray.hitDist, 0, hw * 0.9, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(ray.hitDist - 8, -8); ctx.lineTo(ray.hitDist + 8, 8);
+                    ctx.moveTo(ray.hitDist + 8, -8); ctx.lineTo(ray.hitDist - 8, 8);
+                    ctx.stroke();
+                } else {
+                    ctx.setLineDash([8, 6]);
+                    ctx.beginPath();
+                    ctx.rect(14, -hw * 0.62, Math.max(20, range - 14), hw * 1.24);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.arc(range, 0, hw, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
             } else {
                 // 'line': clean rectangular skillshot corridor (no pointy arrow!)
                 const range = spec.range || 460;
@@ -70278,10 +70276,13 @@ if (typeof module !== 'undefined' && module.exports) {
                 ctx.translate(px, py);
                 ctx.rotate(ang);
                 ctx.beginPath();
-                ctx.roundRect(14, -hw, Math.max(20, range - 14), hw * 2, Math.min(hw, 10));
+                if (typeof ctx.roundRect === 'function') {
+                    ctx.roundRect(14, -hw, Math.max(20, range - 14), hw * 2, Math.min(hw, 10));
+                } else {
+                    ctx.rect(14, -hw, Math.max(20, range - 14), hw * 2);
+                }
                 ctx.fill();
                 ctx.stroke();
-                // Optional extended dashed trajectory (e.g. Fung's missed-kick flying shoe!)
                 if (spec.extRange && spec.extRange > range) {
                     ctx.globalAlpha = alpha * 0.55;
                     ctx.setLineDash([8, 7]);
