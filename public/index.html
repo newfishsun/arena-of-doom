@@ -69358,7 +69358,7 @@ if (typeof module !== 'undefined' && module.exports) {
             if (swBtn) {
                 swBtn.textContent = isMobile ? '📱 Mode: Mobile' : '🖥️ Mode: PC';
             }
-            window.syncMobileOverlayVisibility();
+            if (typeof window.syncMobileOverlayVisibility === 'function') window.syncMobileOverlayVisibility();
             try { window.dispatchEvent(new Event('resize')); } catch (_) {}
         };
 
@@ -69390,15 +69390,7 @@ if (typeof module !== 'undefined' && module.exports) {
             }
         };
 
-        // If returning from a match (e.g. Play Again reload), skip the device prompt & go straight in with the chosen mode
-        if (savedSessionDevice) {
-            if (splash) splash.style.display = 'none';
-            window.setGameDeviceMode(savedSessionDevice);
-        } else {
-            tickBootLoader();
-        }
-
-        // (setGameDeviceMode already defined above)
+        // Boot trigger runs at the end of initBootAndMobileSystem once all handlers are registered
 
         window.reopenDeviceSelector = function() {
             if (!splash) return;
@@ -70235,6 +70227,14 @@ if (typeof module !== 'undefined' && module.exports) {
                 ctx.restore();
             }
         };
+
+        // Start boot flow now that every handler, joystick, button, and sync loop is fully initialized
+        if (savedSessionDevice) {
+            if (splash) splash.style.display = 'none';
+            window.setGameDeviceMode(savedSessionDevice);
+        } else {
+            tickBootLoader();
+        }
     })();
     </script>
 </body>
