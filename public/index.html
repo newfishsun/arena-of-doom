@@ -1368,13 +1368,13 @@
             pointer-events: none;
         }
 
-        /* Right Hand MOBA Action Arc */
+        /* Right Hand MOBA Action Arc (Spacious, Zero Crowding) */
         #mobActionCluster {
             position: fixed;
-            right: max(14px, env(safe-area-inset-right));
-            bottom: max(14px, env(safe-area-inset-bottom));
-            width: 240px;
-            height: 240px;
+            right: max(18px, env(safe-area-inset-right));
+            bottom: max(16px, env(safe-area-inset-bottom));
+            width: 310px;
+            height: 270px;
             pointer-events: none;
             touch-action: none;
         }
@@ -1475,10 +1475,10 @@
 
         /* Basic Attack (Bottom-Right Primary Anchor) */
         #mobBtnBasic {
-            width: 84px;
-            height: 84px;
-            right: 8px;
-            bottom: 8px;
+            width: 80px;
+            height: 80px;
+            right: 10px;
+            bottom: 10px;
             background: radial-gradient(circle at 35% 30%, #fb923c 0%, #dc2626 70%, #7f1d1d 100%);
             border: 3px solid rgba(254, 240, 138, 0.92);
             box-shadow: 0 0 22px rgba(239, 68, 68, 0.55), 0 6px 20px rgba(0, 0, 0, 0.6);
@@ -1488,18 +1488,18 @@
             box-shadow: 0 0 24px rgba(56, 189, 248, 0.85), 0 6px 20px rgba(0, 0, 0, 0.6);
         }
         #mobBtnBasic .mob-btn-icon {
-            font-size: 32px;
+            font-size: 30px;
         }
         #mobAutoAimPill {
             position: absolute;
-            top: -12px;
+            top: -13px;
             left: 50%;
             transform: translateX(-50%);
             white-space: nowrap;
             font-size: 9px;
             font-weight: 900;
             letter-spacing: 0.05em;
-            padding: 2px 6px;
+            padding: 2px 7px;
             border-radius: 999px;
             background: rgba(15, 23, 42, 0.92);
             border: 1px solid rgba(148, 163, 184, 0.45);
@@ -1513,28 +1513,28 @@
             color: #fff;
         }
 
-        /* MOBA Arc: Q (Lower-Left), E (Upper-Left Diagonal), F (Top Ultimate), G (Outer-Left), R (Gear) */
+        /* Spacious MOBA Arc: Q (Lower-Left), E (Upper-Left Diagonal), F (Top Ultimate), G (Outer-Left), R (Gear in Battle Spell slot) */
         #mobBtnQ {
-            width: 62px;
-            height: 62px;
-            right: 108px;
-            bottom: 14px;
+            width: 60px;
+            height: 60px;
+            right: 120px;
+            bottom: 16px;
             background: radial-gradient(circle at 35% 30%, #0284c7 0%, #1e3a8a 100%);
             border: 2.5px solid #7dd3fc;
         }
         #mobBtnE {
-            width: 62px;
-            height: 62px;
-            right: 92px;
-            bottom: 92px;
+            width: 60px;
+            height: 60px;
+            right: 104px;
+            bottom: 108px;
             background: radial-gradient(circle at 35% 30%, #0ea5e9 0%, #1e40af 100%);
             border: 2.5px solid #93c5fd;
         }
         #mobBtnF {
-            width: 68px;
-            height: 68px;
-            right: 14px;
-            bottom: 112px;
+            width: 66px;
+            height: 66px;
+            right: 16px;
+            bottom: 126px;
             background: radial-gradient(circle at 35% 30%, #f59e0b 0%, #b45309 75%, #78350f 100%);
             border: 3px solid #fde047;
             box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), 0 6px 18px rgba(0, 0, 0, 0.55);
@@ -1542,22 +1542,22 @@
         #mobBtnG {
             width: 54px;
             height: 54px;
-            right: 164px;
-            bottom: 72px;
+            right: 192px;
+            bottom: 98px;
             background: radial-gradient(circle at 35% 30%, #9333ea 0%, #581c87 100%);
             border: 2.5px solid #d8b4fe;
             display: none;
         }
         #mobBtnR {
-            width: 48px;
-            height: 48px;
-            right: 104px;
-            bottom: 168px;
+            width: 52px;
+            height: 52px;
+            right: 204px;
+            bottom: 18px;
             background: radial-gradient(circle at 35% 30%, #10b981 0%, #065f46 100%);
             border: 2px solid #6ee7b7;
         }
         #mobBtnR .mob-btn-icon {
-            font-size: 19px;
+            font-size: 20px;
         }
 
         /* Mini Aim Ring shown around held ability/basic button */
@@ -1598,7 +1598,7 @@
         #mobCancelZone {
             position: fixed;
             right: max(18px, env(safe-area-inset-right));
-            bottom: max(220px, calc(env(safe-area-inset-bottom) + 216px));
+            bottom: max(232px, calc(env(safe-area-inset-bottom) + 228px));
             padding: 8px 14px;
             border-radius: 999px;
             background: rgba(15, 23, 42, 0.88);
@@ -1624,8 +1624,8 @@
             #mobMoveZone { width: 132px; height: 132px; }
             #mobMoveBase { width: 104px; height: 104px; }
             #mobMoveKnob { width: 44px; height: 44px; }
-            #mobActionCluster { transform: scale(0.86); transform-origin: bottom right; }
-            #mobCancelZone { bottom: max(190px, calc(env(safe-area-inset-bottom) + 186px)); }
+            #mobActionCluster { transform: scale(0.78); transform-origin: bottom right; }
+            #mobCancelZone { bottom: max(198px, calc(env(safe-area-inset-bottom) + 194px)); }
         }
     </style>
 </head>
@@ -39331,9 +39331,10 @@
             }
         };
 
-        // Create mobile control UI with ability buttons
+        // Legacy mobile controls replaced by new MOBA Mobile Controls overlay
         window.createMobileControls = function() {
-            // Check if controls already exist
+            if (typeof window.syncMobileOverlayVisibility === 'function') window.syncMobileOverlayVisibility();
+            return;
             if (document.getElementById('mobileControlsContainer')) return;
             
             const isLandscape = window.innerWidth > window.innerHeight;
@@ -58493,10 +58494,10 @@
             }
             window.addEventListener('resize',rs); rs();
             
-            // Set camera zoom for mobile devices
-            const isMobile = window.innerWidth <= 768 || window.innerHeight <= 500 || 'ontouchstart' in window;
-            if (isMobile) {
-                camera.zoom = 1.5; // Zoom in for better mobile gameplay
+            // Set balanced camera zoom for phones vs tablets/PC
+            const isSmallPhone = Math.min(window.innerWidth, window.innerHeight) <= 460;
+            if (isSmallPhone) {
+                camera.zoom = 1.15;
             }
 
             window._secretHeldKeys = window._secretHeldKeys || new Set();
@@ -58794,32 +58795,35 @@
                 mouse.down = false;
             });
             
-            // Mobile touch support (alongside existing mouse input, doesn't replace it)
+            // Touch support scoped strictly to direct canvas play in non-MOBA mode (NEVER block menu/UI/iOS taps!)
             window.addEventListener('touchmove', e => {
-                if (e.target && typeof e.target.closest === 'function' && e.target.closest('#trainingControlPanel, #heroSelectScreen, #controlsPanel, #skinSelectModal, #shopBtnInGame, #equipmentShopModal, #hudEquipBar, #balanceChangesBtn, #balanceChangesModal')) {
-                    return;
-                }
+                if (window.isMobileDeviceMode) return;
+                if (e.target !== CANVAS) return;
+                const hudEl = document.getElementById('hud');
+                if (!hudEl || window.getComputedStyle(hudEl).display === 'none') return;
                 if (e.touches.length > 0) {
                     updateMouseFromClient(e.touches[0].clientX, e.touches[0].clientY);
                 }
                 e.preventDefault();
             }, { passive: false });
-            
+
             window.addEventListener('touchstart', e => {
-                if (e.target && typeof e.target.closest === 'function' && e.target.closest('#trainingControlPanel, #trainingPanelBtn, #trainingDummySwitchBox, #heroSelectScreen, #controlsBtn, #controlsPanel, #skinSelectModal, #shopBtnInGame, #equipmentShopModal, #hudEquipBar, #balanceChangesBtn, #balanceChangesModal')) {
-                    return;
-                }
+                if (window.isMobileDeviceMode) return;
+                if (e.target !== CANVAS) return;
+                const hudEl = document.getElementById('hud');
+                if (!hudEl || window.getComputedStyle(hudEl).display === 'none') return;
                 if (e.touches.length > 0) {
                     updateMouseFromClient(e.touches[0].clientX, e.touches[0].clientY);
                     mouse.down = true;
                 }
                 e.preventDefault();
             }, { passive: false });
-            
+
             window.addEventListener('touchend', e => {
+                if (window.isMobileDeviceMode) return;
+                if (e.target !== CANVAS) return;
                 mouse.down = false;
-                e.preventDefault();
-            }, { passive: false });
+            }, { passive: true });
             
             loop(0);
         }
