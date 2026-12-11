@@ -3244,10 +3244,10 @@
                         <h4>Backstory</h4>
                         <p>Bai is a skilled poet who harnesses the power of ink-based attacks. Each movement tells a story written in damage.</p>
                         <h4>Abilities</h4>
-                        <p><strong>Basic - Ink Shot:</strong> Fire ink projectiles dealing 80 damage. Every 4 basic attacks becomes an enhanced attack dealing 300 damage and granting 20% true damage bonus (art emoji 🎨) on next ability. <em>(0.5s cooldown)</em></p>
-                        <p><strong>Q - Fresh Ideas:</strong> Create a cross-shaped slash dealing 1000 damage with 20% true damage if you have ink damage bonus. <em>(5s cooldown)</em></p>
-                        <p><strong>E - Ink Zone:</strong> Create an ink zone (20% damage reduction). Dash to mouse location and create ink explosion (580 damage, 150 radius, applies slow). Grant yourself ink damage bonus. <em>(6s cooldown)</em></p>
-                        <p><strong>F - Continuous Ink Slash:</strong> Slash continuously for 3 seconds dealing 120 damage per 0.1s to enemies in 150 radius. Move at 20% speed. Cannot use other abilities. <em>(24s cooldown)</em></p>
+                        <p><strong>Basic - Brushstroke Cleave:</strong> Sweeps an ink-blade slash (80 damage); every 4th strike unleashes a wide cleave (300 damage) and grants Poetic Inspiration (20% bonus damage on next ability). <em>(0.5s cooldown)</em></p>
+                        <p><strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes forward dealing 1,000 damage (+20% bonus damage when inspired). <em>(5s cooldown)</em></p>
+                        <p><strong>E - Inkwell Step:</strong> Places an ink seal marker, then recasts to dash into an Ink Sanctuary (damage reduction & speed boost), triggering a 580-damage ink burst (150 radius + slow) and granting Poetic Inspiration. <em>(6s cooldown)</em></p>
+                        <p><strong>F - Tempest of a Thousand Verses:</strong> Channels a swirling ink-sword storm for 4 seconds around Bai (175 radius) while moving at 20% speed. <em>(24s cooldown)</em></p>
                     </div>
                 </div>
                 <div class="hero-card" id="card-lune" onclick="selectHero('lune')">
@@ -29457,6 +29457,8 @@
                 super(x, y, 18, p ? '#2C3E50' : '#1C2833', 4800);
                 this.isPlayer = p; this.countsAsFFAHero = true;
                 this.name = p ? "Player (Bai)" : "Enemy Bai";
+                this.currentSkin = 'default';
+                this.skinIcon = null;
                 this.basicCD = 0; this.qCD = 0; this.eCD = 0; this.fCD = 0;
                 this.baseSpd = 320;
                 this.speed = this.baseSpd;
@@ -29476,13 +29478,85 @@
                 this.ultimateDamageTimer = 0;
                 this.ultRotation = 0;
 
+                // Lively ink & Li Bai poetry visual state
+                this.poetryVisuals = [];
+                this.poetrySpawnTimer = 0;
+                this.poetryLineIdx = 0;
+                this.inkSplashes = [];
+                this.inkOrbitPhase = 0;
+
                 // support for Q teleport windup (Apollo)
                 this.pendingQTeleportTarget = null;
+            }
+
+            isPoeticSwordSkin() {
+                return this.currentSkin === 'Poetic Sword';
+            }
+
+            spawnInkBurst(cx, cy, count, speedMin, speedMax, poeticBoost = false) {
+                const isPoetic = poeticBoost || this.isPoeticSwordSkin();
+                const palette = isPoetic
+                    ? ['#0b0f19', '#1e293b', '#f8fafc', '#f59e0b', '#dc2626']
+                    : ['#0f172a', '#1e293b', '#334155', '#64748b'];
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const sp = speedMin + Math.random() * (speedMax - speedMin);
+                    const col = palette[i % palette.length];
+                    const sz = (i % 4 === 0 ? 4.2 : 2.4) + Math.random() * 2.2;
+                    const life = 0.35 + Math.random() * 0.42;
+                    particles.push(new Particle(cx, cy, col, sz, life, Math.cos(a) * sp, Math.sin(a) * sp));
+                }
+            }
+
+            spawnLiBaiPoemLine() {
+                const poems = [
+                    { text: '十步殺一人，千里不留行', title: '《俠客行》' },
+                    { text: '銀鞍照白馬，颯沓如流星', title: '《俠客行》' },
+                    { text: '君不見黃河之水天上來', title: '《將進酒》' },
+                    { text: '天生我材必有用，千金散盡還復來', title: '《將進酒》' },
+                    { text: '舉杯邀明月，對影成三人', title: '《月下獨酌》' },
+                    { text: '飛流直下三千尺，疑是銀河落九天', title: '《望廬山瀑布》' },
+                    { text: '抽刀斷水水更流，舉杯消愁愁更愁', title: '《宣州謝朓樓》' },
+                    { text: '長風破浪會有時，直掛雲帆濟滄海', title: '《行路難》' }
+                ];
+                const chosen = poems[this.poetryLineIdx % poems.length];
+                this.poetryLineIdx++;
+                const angle = (this.ultRotation * 0.7) + (Math.random() - 0.5) * 1.4;
+                const radius = 88 + Math.random() * 98;
+                this.poetryVisuals.push({
+                    text: chosen.text,
+                    title: chosen.title,
+                    angle,
+                    radius,
+                    angVel: (Math.random() < 0.5 ? 1 : -1) * (0.45 + Math.random() * 0.35),
+                    driftY: -22 - Math.random() * 18,
+                    offsetY: 0,
+                    life: 1.55,
+                    maxLife: 1.55,
+                    vertical: Math.random() < 0.45,
+                    gold: this.poetryLineIdx % 2 === 0
+                });
+                if (this.poetryVisuals.length > 10) this.poetryVisuals.shift();
             }
             
             update(dt) {
                 if (this.dead) return;
                 this.updateCommon(dt);
+                this.inkOrbitPhase += dt * 3.4;
+
+                // Update floating Li Bai poetry & ink splash rings
+                for (let i = this.poetryVisuals.length - 1; i >= 0; i--) {
+                    const pv = this.poetryVisuals[i];
+                    pv.life -= dt;
+                    pv.angle += pv.angVel * dt;
+                    pv.offsetY += pv.driftY * dt;
+                    if (pv.life <= 0) this.poetryVisuals.splice(i, 1);
+                }
+                for (let i = this.inkSplashes.length - 1; i >= 0; i--) {
+                    const sp = this.inkSplashes[i];
+                    sp.life -= dt;
+                    if (sp.life <= 0) this.inkSplashes.splice(i, 1);
+                }
                 
                 if (this.basicCD > 0) this.basicCD -= dt;
                 if (this.qCD > 0) this.qCD -= dt;
@@ -29505,8 +29579,16 @@
                 }
                 
                 if (this.ultimateSlashing) {
+                    const isPoetic = this.isPoeticSwordSkin();
                     this.ultimateTimer -= dt;
                     this.ultimateDamageTimer -= dt;
+                    if (isPoetic) {
+                        this.poetrySpawnTimer -= dt;
+                        if (this.poetrySpawnTimer <= 0) {
+                            this.poetrySpawnTimer = 0.42;
+                            this.spawnLiBaiPoemLine();
+                        }
+                    }
                     if (this.ultimateDamageTimer <= 0) {
                         // faster visual tick for smooth rotation
                         this.ultimateDamageTimer = 0.06;
@@ -29519,29 +29601,44 @@
                             }
                         }
 
-                        // Anime-style rotating ring of slashes (replaces the old central slash blobs)
-                        this.ultRotation += 0.6; // rotation speed
-                        const blades = 12;
+                        // Lively rotating ink-sword storm
+                        this.ultRotation += isPoetic ? 0.72 : 0.6;
+                        const blades = isPoetic ? 14 : 12;
                         const ringR = 175;
                         for (let i = 0; i < blades; i++) {
                             let ang = this.ultRotation + i * (Math.PI * 2 / blades);
-                            // thin, glowing streaks placed around the circle and oriented tangentially
-                            particles.push(new RectSlash(this.x + Math.cos(ang) * ringR, this.y + Math.sin(ang) * ringR, ang + Math.PI/2, 40, 6, '#FFD97A'));
-
-                            // occasional tangential spark particles for anime flair
-                            if (i % 3 === 0) {
-                                let sx = this.x + Math.cos(ang) * (ringR - 10);
-                                let sy = this.y + Math.sin(ang) * (ringR - 10);
-                                let tvx = -Math.sin(ang) * (120 + Math.random() * 60);
-                                let tvy = Math.cos(ang) * (120 + Math.random() * 60);
-                                particles.push(new Particle(sx, sy, '#FFF6D8', 2, 0.5, tvx, tvy));
+                            if (isPoetic) {
+                                // Dual-layer sumi-ink & liquid-gold poetic sword arcs
+                                const outerCol = i % 3 === 0 ? '#f59e0b' : (i % 3 === 1 ? '#0f172a' : '#f8fafc');
+                                particles.push(new RectSlash(this.x + Math.cos(ang) * ringR, this.y + Math.sin(ang) * ringR, ang + Math.PI/2, 52, 7.5, outerCol));
+                                if (i % 2 === 0) {
+                                    const innerR = ringR * 0.64;
+                                    const innerAng = -this.ultRotation * 1.15 + i * (Math.PI * 2 / blades);
+                                    particles.push(new RectSlash(this.x + Math.cos(innerAng) * innerR, this.y + Math.sin(innerAng) * innerR, innerAng - Math.PI/2, 36, 5.5, i % 4 === 0 ? '#dc2626' : '#1e293b'));
+                                }
+                                if (i % 2 === 0) {
+                                    const sx = this.x + Math.cos(ang) * (ringR - 8);
+                                    const sy = this.y + Math.sin(ang) * (ringR - 8);
+                                    const tvx = -Math.sin(ang) * (150 + Math.random() * 90);
+                                    const tvy = Math.cos(ang) * (150 + Math.random() * 90);
+                                    const dropCol = i % 6 === 0 ? '#dc2626' : (i % 4 === 0 ? '#fde68a' : '#0b0f19');
+                                    particles.push(new Particle(sx, sy, dropCol, 3.2, 0.55, tvx, tvy));
+                                }
+                            } else {
+                                particles.push(new RectSlash(this.x + Math.cos(ang) * ringR, this.y + Math.sin(ang) * ringR, ang + Math.PI/2, 42, 6, i % 2 === 0 ? '#1e293b' : '#FFD97A'));
+                                if (i % 3 === 0) {
+                                    let sx = this.x + Math.cos(ang) * (ringR - 10);
+                                    let sy = this.y + Math.sin(ang) * (ringR - 10);
+                                    let tvx = -Math.sin(ang) * (120 + Math.random() * 60);
+                                    let tvy = Math.cos(ang) * (120 + Math.random() * 60);
+                                    particles.push(new Particle(sx, sy, '#FFF6D8', 2.4, 0.5, tvx, tvy));
+                                }
                             }
                         }
                     }
                     if (this.ultimateTimer <= 0) this.ultimateSlashing = false;
                     // allow movement during ultimate (20% speed via getEffectiveSpeed), but still update HUD
                     if (this.isPlayer) updateHUD(this);
-                    // do NOT return here — input() will be restricted to movement only
                 }
                 
                 if (this.fCD > 0) this.fCD -= dt;
@@ -29596,10 +29693,12 @@
                 if (keys.r && this.rCD <= 0) this.useGear();
             }
             
+            // Basic - Brushstroke Cleave
             basicAtk() {
                 this.revealTimer = 0.5;
                 this.basicCD = 0.5;
                 this.basicAttackCount++;
+                const isPoetic = this.isPoeticSwordSkin();
 
                 // base damage (with ink bonus)
                 let dmg = 80;
@@ -29611,11 +29710,21 @@
                 const sy = this.y + Math.sin(this.angle) * forwardOffset;
 
                 if (this.basicAttackCount >= 4) {
-                    // enhanced 4th hit — large forward slash
+                    // enhanced 4th hit — large forward calligraphy cleave
                     dmg = 300;
                     this.basicAttackCount = 0;
                     const range = 150, arc = Math.PI/2;
-                    particles.push(new Slash(sx, sy, this.angle, range, arc, '#34495E'));
+                    if (isPoetic) {
+                        particles.push(new Slash(sx, sy, this.angle, range + 14, arc * 1.15, '#0b0f19'));
+                        particles.push(new Slash(sx, sy, this.angle, range, arc * 0.95, '#f59e0b'));
+                        particles.push(new Slash(sx, sy, this.angle, range * 0.78, arc * 0.75, '#f8fafc'));
+                        this.inkSplashes.push({ x: sx + Math.cos(this.angle) * 65, y: sy + Math.sin(this.angle) * 65, r: 62, life: 0.42, maxLife: 0.42, seal: '劍' });
+                        this.spawnInkBurst(sx + Math.cos(this.angle) * 55, sy + Math.sin(this.angle) * 55, 18, 90, 250, true);
+                    } else {
+                        particles.push(new Slash(sx, sy, this.angle, range, arc, '#1e293b'));
+                        particles.push(new Slash(sx, sy, this.angle, range * 0.82, arc * 0.8, '#64748b'));
+                        this.spawnInkBurst(sx + Math.cos(this.angle) * 45, sy + Math.sin(this.angle) * 45, 10, 70, 180, false);
+                    }
                     for (let e of entities) {
                         if (e !== this && !e.dead && e instanceof Entity && e.team !== this.team) {
                             let d = Math.sqrt((e.x - sx)**2 + (e.y - sy)**2);
@@ -29628,11 +29737,18 @@
                     }
                     this.hasInkDamage = true;
                     this.inkDamageTimer = 3;
-                    if (this.isPlayer) addKillMsg('🎨 Enhanced!');
+                    if (this.isPlayer) addKillMsg(isPoetic ? '📜 Poetic Inspiration!' : '🎨 Brushstroke Empowered!');
                 } else {
-                    // normal basic = short forward slash
+                    // normal basic = crisp forward ink slash
                     const range = 100, arc = Math.PI/2;
-                    particles.push(new Slash(sx, sy, this.angle, range, arc, '#34495E'));
+                    if (isPoetic) {
+                        particles.push(new Slash(sx, sy, this.angle, range + 8, arc * 1.08, '#0b0f19'));
+                        particles.push(new Slash(sx, sy, this.angle, range * 0.86, arc * 0.84, '#fde68a'));
+                        this.spawnInkBurst(sx + Math.cos(this.angle) * 42, sy + Math.sin(this.angle) * 42, 7, 70, 185, true);
+                    } else {
+                        particles.push(new Slash(sx, sy, this.angle, range, arc, '#34495E'));
+                        this.spawnInkBurst(sx + Math.cos(this.angle) * 35, sy + Math.sin(this.angle) * 35, 4, 50, 130, false);
+                    }
                     for (let e of entities) {
                         if (e !== this && !e.dead && e instanceof Entity && e.team !== this.team) {
                             let d = Math.sqrt((e.x - sx)**2 + (e.y - sy)**2);
@@ -29646,8 +29762,10 @@
                 }
             }
             
+            // Q - Cross-Calligraphy
             freshIdeas() {
                 this.qCD = 5;
+                const isPoetic = this.isPoeticSwordSkin();
                 const slashDist = 220;
                 const slashArc = Math.PI/2.5; // wider slashes
 
@@ -29656,9 +29774,25 @@
                 const sx = this.x + Math.cos(this.angle) * forwardOffset;
                 const sy = this.y + Math.sin(this.angle) * forwardOffset;
 
-                // Cross-shaped: 4 perpendicular slashes (relative to current facing)
+                // Cross-shaped: 4 perpendicular calligraphy strokes
                 const angles = [this.angle, this.angle + Math.PI/2, this.angle + Math.PI, this.angle + 3*Math.PI/2];
-                for (let a of angles) particles.push(new Slash(sx, sy, a, slashDist, slashArc, '#2C3E50'));
+                for (let a of angles) {
+                    if (isPoetic) {
+                        particles.push(new Slash(sx, sy, a, slashDist + 12, slashArc * 1.1, '#0b0f19'));
+                        particles.push(new Slash(sx, sy, a, slashDist * 0.92, slashArc * 0.78, '#f59e0b'));
+                        particles.push(new Slash(sx, sy, a, slashDist * 0.72, slashArc * 0.55, '#f8fafc'));
+                        for (let step = 1; step <= 4; step++) {
+                            const px = sx + Math.cos(a) * (slashDist * step * 0.24);
+                            const py = sy + Math.sin(a) * (slashDist * step * 0.24);
+                            particles.push(new Particle(px, py, step % 2 === 0 ? '#dc2626' : '#0b0f19', 3.6, 0.55, Math.cos(a + 0.4) * 90, Math.sin(a + 0.4) * 90));
+                        }
+                    } else {
+                        particles.push(new Slash(sx, sy, a, slashDist, slashArc, '#2C3E50'));
+                    }
+                }
+                if (isPoetic) {
+                    this.inkSplashes.push({ x: sx, y: sy, r: 95, life: 0.55, maxLife: 0.55, seal: '詩' });
+                }
 
                 // Damage must match the visual cross: check each enemy against any slash angle from sx,sy
                 for (let e of entities) {
@@ -29680,15 +29814,13 @@
                     }
                 }
 
-                for (let i = 0; i < 40; i++) {
-                    let angle = Math.random() * Math.PI * 2;
-                    let vel = new Vector2(Math.cos(angle), Math.sin(angle)).mult(200 + Math.random() * 100);
-                    particles.push(new Particle(this.x, this.y, '#34495E', 3 + Math.random() * 2, 0.6 + Math.random() * 0.3, vel.x, vel.y));
-                }
-                if (this.isPlayer) addKillMsg('📖 Fresh!');
+                this.spawnInkBurst(sx, sy, isPoetic ? 44 : 28, 130, 310, isPoetic);
+                if (this.isPlayer) addKillMsg('📜 Cross-Calligraphy!');
             }
             
+            // E - Inkwell Step
             inkZone() {
+                const isPoetic = this.isPoeticSwordSkin();
                 // Two-stage E: first cast places a marker, second cast dashes to it and triggers the zone
                 if (!this.pendingInk) {
                     // Place marker at mouse for player or toward target for AI within max range (500)
@@ -29696,11 +29828,14 @@
                     this.pendingInk = { x: aimPos.x, y: aimPos.y };
                     this.pendingInkTimer = 4.0; // marker lasts 4s
                     this.eCD = 0.25; // brief recast delay
-                    if (this.isPlayer) addKillMsg('✒️ Marker set! (press E again to dash)');
+                    if (isPoetic) {
+                        this.inkSplashes.push({ x: aimPos.x, y: aimPos.y, r: 55, life: 0.45, maxLife: 0.45, seal: '印' });
+                    }
+                    if (this.isPlayer) addKillMsg('✒️ Ink Seal Set! (press E again for Inkwell Step)');
                     return;
                 }
 
-                // Execute second cast: dash to pending marker and create ink zone
+                // Execute second cast: dash to pending marker and create ink sanctuary
                 this.eCD = 6;
                 let startX = this.x;
                 let startY = this.y;
@@ -29726,23 +29861,40 @@
                 this.inkDamageTimer = 3;
                 const actualDashDist = Math.min(Math.hypot(this.x - startX, this.y - startY), 500);
                 const dashAng = Math.atan2(this.y - startY, this.x - startX);
-                for (let i = 0; i < 20; i++) {
-                    let trailX = startX + Math.cos(dashAng) * (actualDashDist * (i / 20));
-                    let trailY = startY + Math.sin(dashAng) * (actualDashDist * (i / 20));
+                const trailCount = isPoetic ? 30 : 20;
+                for (let i = 0; i < trailCount; i++) {
+                    let trailX = startX + Math.cos(dashAng) * (actualDashDist * (i / trailCount));
+                    let trailY = startY + Math.sin(dashAng) * (actualDashDist * (i / trailCount));
                     let angle = Math.random() * Math.PI * 2;
-                    let vel = new Vector2(Math.cos(angle), Math.sin(angle)).mult(150);
-                    particles.push(new Particle(trailX, trailY, '#2C3E50', 2, 0.5, vel.x, vel.y));
+                    let vel = new Vector2(Math.cos(angle), Math.sin(angle)).mult(isPoetic ? 190 : 150);
+                    const col = isPoetic ? (i % 4 === 0 ? '#f59e0b' : (i % 5 === 0 ? '#dc2626' : '#0b0f19')) : '#2C3E50';
+                    particles.push(new Particle(trailX, trailY, col, isPoetic ? 3.4 : 2, 0.55, vel.x, vel.y));
                 }
-                if (this.isPlayer) addKillMsg('✒️ Zone!');
+                if (isPoetic) {
+                    this.inkSplashes.push({ x: this.x, y: this.y, r: 150, life: 0.65, maxLife: 0.65, seal: '墨' });
+                    this.spawnInkBurst(this.x, this.y, 26, 110, 260, true);
+                }
+                if (this.isPlayer) addKillMsg('✒️ Inkwell Step!');
             }
             
+            // F - Tempest of a Thousand Verses
             continousInkSlash() {
                 this.fCD = 24;
-                // don't block or modify gear cooldown while ultimate is active — keep R independent
+                const isPoetic = this.isPoeticSwordSkin();
                 this.ultimateSlashing = true;
                 this.ultimateTimer = 4;
                 this.ultimateDamageTimer = 0;
-                if (this.isPlayer) { addKillMsg('🖋️ Slash!'); screenShake(10); }
+                this.poetrySpawnTimer = 0;
+                if (isPoetic) {
+                    this.spawnLiBaiPoemLine();
+                    this.spawnLiBaiPoemLine();
+                    this.inkSplashes.push({ x: this.x, y: this.y, r: 175, life: 0.85, maxLife: 0.85, seal: '詩仙' });
+                    this.spawnInkBurst(this.x, this.y, 34, 140, 320, true);
+                }
+                if (this.isPlayer) {
+                    addKillMsg(isPoetic ? '🖋️ 詩劍無雙 · Tempest of a Thousand Verses!' : '🖋️ Tempest of a Thousand Verses!');
+                    screenShake(isPoetic ? 13 : 10);
+                }
             }
             
             ai(dt, spd) {
@@ -29769,53 +29921,284 @@
             }
             
             draw(ctx) {
-                super.draw(ctx);
-                if (this.hasInkDamage) {
+                const isPoetic = this.isPoeticSwordSkin();
+                const sx = this.x - camera.x;
+                const sy = this.y - camera.y;
+
+                // Draw lively expanding ink-wash splash seals
+                for (let sp of this.inkSplashes) {
+                    const prog = 1 - (sp.life / Math.max(0.01, sp.maxLife));
+                    const alpha = Math.max(0, (sp.life / sp.maxLife) * 0.72);
+                    const px = sp.x - camera.x;
+                    const py = sp.y - camera.y;
                     ctx.save();
-                    ctx.translate(this.x - camera.x, this.y - camera.y - this.radius - 26);
-                    ctx.fillStyle = '#FF6B6B';
-                    ctx.font = '20px Arial';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('🎨', 0, 0);
+                    ctx.globalAlpha = alpha;
+                    const curR = sp.r * (0.45 + prog * 0.65);
+                    const grad = ctx.createRadialGradient(px, py, curR * 0.15, px, py, curR);
+                    grad.addColorStop(0, 'rgba(15, 23, 42, 0.45)');
+                    grad.addColorStop(0.7, 'rgba(30, 41, 59, 0.25)');
+                    grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(px, py, curR, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 2.4;
+                    ctx.setLineDash([14, 8]);
+                    ctx.beginPath();
+                    ctx.arc(px, py, curR, prog * 2, prog * 2 + Math.PI * 1.7);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    if (sp.seal) {
+                        ctx.fillStyle = '#dc2626';
+                        ctx.strokeStyle = '#fef3c7';
+                        ctx.lineWidth = 1.6;
+                        ctx.font = 'bold 20px "KaiTi", "STKaiti", "Songti SC", serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.strokeText(sp.seal, px, py);
+                        ctx.fillText(sp.seal, px, py);
+                    }
                     ctx.restore();
                 }
+
+                // Ink Sanctuary pool beneath Bai
                 if (this.inInkZone) {
                     ctx.save();
-                    ctx.globalAlpha = 0.3;
-                    ctx.fillStyle = '#2C3E50';
-                    ctx.beginPath();
-                    ctx.arc(this.x - camera.x, this.y - camera.y, 120, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.globalAlpha = 0.6;
-                    ctx.strokeStyle = '#34495E';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
+                    if (isPoetic) {
+                        const poolGrad = ctx.createRadialGradient(sx, sy, 14, sx, sy, 125);
+                        poolGrad.addColorStop(0, 'rgba(11, 15, 25, 0.50)');
+                        poolGrad.addColorStop(0.65, 'rgba(30, 41, 59, 0.30)');
+                        poolGrad.addColorStop(1, 'rgba(245, 158, 11, 0.05)');
+                        ctx.fillStyle = poolGrad;
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, 122, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+                        ctx.lineWidth = 2.5;
+                        ctx.setLineDash([16, 10]);
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, 120, this.inkOrbitPhase * 0.5, this.inkOrbitPhase * 0.5 + Math.PI * 2);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                    } else {
+                        ctx.globalAlpha = 0.3;
+                        ctx.fillStyle = '#2C3E50';
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, 120, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.globalAlpha = 0.6;
+                        ctx.strokeStyle = '#34495E';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
                     ctx.restore();
                 }
 
-                // Draw pending ink marker for two-stage E
+                // Draw pending ink seal marker for two-stage E
                 if (this.pendingInk) {
+                    const mx = this.pendingInk.x - camera.x;
+                    const my = this.pendingInk.y - camera.y;
                     ctx.save();
-                    ctx.globalAlpha = 0.25;
-                    ctx.fillStyle = '#2C3E50';
+                    ctx.globalAlpha = isPoetic ? 0.34 : 0.25;
+                    ctx.fillStyle = isPoetic ? '#0f172a' : '#2C3E50';
                     ctx.beginPath();
-                    ctx.arc(this.pendingInk.x - camera.x, this.pendingInk.y - camera.y, 120, 0, Math.PI * 2);
+                    ctx.arc(mx, my, 120, 0, Math.PI * 2);
                     ctx.fill();
-                    ctx.globalAlpha = 0.9;
-                    ctx.strokeStyle = '#FFB300';
+                    ctx.globalAlpha = 0.92;
+                    ctx.strokeStyle = isPoetic ? '#f59e0b' : '#FFB300';
                     ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 120, 0, Math.PI * 2);
                     ctx.stroke();
+                    if (isPoetic) {
+                        ctx.fillStyle = '#dc2626';
+                        ctx.font = 'bold 22px "KaiTi", "STKaiti", "Songti SC", serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('墨印', mx, my);
+                    }
                     ctx.restore();
                 }
 
+                // Base Entity draw (health bar, name, shadow)
+                super.draw(ctx);
+
+                // Poetic Sword Mythical Skin body overlay (White-Jade Tang Scholar Robe + Cinnabar Sash + Ink Sword)
+                if (isPoetic) {
+                    ctx.save();
+                    ctx.translate(sx, sy);
+                    // Swirling golden-ink aura beneath scholar
+                    ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius + 7, this.inkOrbitPhase, this.inkOrbitPhase + Math.PI * 1.35);
+                    ctx.stroke();
+                    ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius + 10, -this.inkOrbitPhase * 0.8, -this.inkOrbitPhase * 0.8 + Math.PI * 1.2);
+                    ctx.stroke();
+
+                    ctx.rotate(this.angle);
+                    // White-jade Tang scholar robe with obsidian ink lapel
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2.4;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius - 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Flowing obsidian-ink left robe fold
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius - 1.5, Math.PI * 0.65, Math.PI * 1.55);
+                    ctx.closePath();
+                    ctx.fill();
+                    // Cinnabar red & gold poetic waist sash
+                    ctx.strokeStyle = '#dc2626';
+                    ctx.lineWidth = 3.2;
+                    ctx.beginPath();
+                    ctx.moveTo(-7, -11);
+                    ctx.lineTo(5, 11);
+                    ctx.stroke();
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.moveTo(-5, -11);
+                    ctx.lineTo(7, 11);
+                    ctx.stroke();
+                    // Poetic Sword (青蓮劍) held at right flank — gleaming silver-ink blade with golden guard
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(6, 7, 4, 8);
+                    const bladeGrad = ctx.createLinearGradient(10, 11, 34, 11);
+                    bladeGrad.addColorStop(0, '#0f172a');
+                    bladeGrad.addColorStop(0.5, '#e2e8f0');
+                    bladeGrad.addColorStop(1, '#fde68a');
+                    ctx.fillStyle = bladeGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(10, 9);
+                    ctx.lineTo(35, 11);
+                    ctx.lineTo(10, 13.5);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Poetic Inspiration / Art buff indicator above Bai
+                if (this.hasInkDamage) {
+                    ctx.save();
+                    ctx.translate(sx, sy - this.radius - 26);
+                    if (isPoetic) {
+                        ctx.fillStyle = '#dc2626';
+                        ctx.strokeStyle = '#fef3c7';
+                        ctx.lineWidth = 1.6;
+                        ctx.fillRect(-13, -13, 26, 26);
+                        ctx.strokeRect(-13, -13, 26, 26);
+                        ctx.fillStyle = '#fef3c7';
+                        ctx.font = 'bold 15px "KaiTi", "STKaiti", "Songti SC", serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('詩', 0, 1);
+                    } else {
+                        ctx.fillStyle = '#FF6B6B';
+                        ctx.font = '20px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('🎨', 0, 0);
+                    }
+                    ctx.restore();
+                }
+
+                // Ultimate Storm Ring + Floating Li Bai (李白) Chinese Poetry Calligraphy
                 if (this.ultimateSlashing) {
                     ctx.save();
-                    ctx.globalAlpha = 0.5;
-                    ctx.strokeStyle = '#2C3E50';
-                    ctx.lineWidth = 4;
-                    ctx.beginPath();
-                    ctx.arc(this.x - camera.x, this.y - camera.y, 175, 0, Math.PI * 2);
-                    ctx.stroke();
+                    if (isPoetic) {
+                        // Dramatic ink-wash storm halo
+                        const stormGrad = ctx.createRadialGradient(sx, sy, 30, sx, sy, 185);
+                        stormGrad.addColorStop(0, 'rgba(11, 15, 25, 0.12)');
+                        stormGrad.addColorStop(0.75, 'rgba(15, 23, 42, 0.34)');
+                        stormGrad.addColorStop(0.92, 'rgba(245, 158, 11, 0.42)');
+                        stormGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                        ctx.fillStyle = stormGrad;
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, 185, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // Dual brush-stroke vortex rings
+                        ctx.strokeStyle = 'rgba(11, 15, 25, 0.85)';
+                        ctx.lineWidth = 5;
+                        ctx.setLineDash([28, 12, 10, 10]);
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, 175, this.ultRotation * 0.4, this.ultRotation * 0.4 + Math.PI * 2);
+                        ctx.stroke();
+
+                        ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+                        ctx.lineWidth = 2.6;
+                        ctx.setLineDash([18, 16]);
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, 158, -this.ultRotation * 0.55, -this.ultRotation * 0.55 + Math.PI * 2);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+
+                        // Orbiting crimson poet seal (李白)
+                        const sealAng = this.ultRotation * 0.35;
+                        const sealX = sx + Math.cos(sealAng) * 175;
+                        const sealY = sy + Math.sin(sealAng) * 175;
+                        ctx.fillStyle = '#b91c1c';
+                        ctx.strokeStyle = '#fde68a';
+                        ctx.lineWidth = 1.8;
+                        ctx.fillRect(sealX - 18, sealY - 12, 36, 24);
+                        ctx.strokeRect(sealX - 18, sealY - 12, 36, 24);
+                        ctx.fillStyle = '#fef3c7';
+                        ctx.font = 'bold 13px "KaiTi", "STKaiti", "Songti SC", serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('李白', sealX, sealY + 1);
+                    } else {
+                        ctx.globalAlpha = 0.5;
+                        ctx.strokeStyle = '#2C3E50';
+                        ctx.lineWidth = 4;
+                        ctx.beginPath();
+                        ctx.arc(sx, sy, 175, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+
+                // Render floating Li Bai Chinese poetry verses (visible during & briefly after ultimate)
+                if (this.poetryVisuals.length > 0) {
+                    ctx.save();
+                    for (let pv of this.poetryVisuals) {
+                        const ratio = Math.max(0, Math.min(1, pv.life / pv.maxLife));
+                        const fade = ratio < 0.25 ? (ratio / 0.25) : (ratio > 0.85 ? (1 - ratio) / 0.15 : 1);
+                        const px = sx + Math.cos(pv.angle) * pv.radius;
+                        const py = sy + Math.sin(pv.angle) * pv.radius + pv.offsetY;
+                        ctx.save();
+                        ctx.globalAlpha = fade * 0.96;
+                        ctx.font = 'bold 16px "KaiTi", "STKaiti", "Songti SC", "PMingLiU", serif';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.shadowColor = pv.gold ? 'rgba(245, 158, 11, 0.85)' : 'rgba(15, 23, 42, 0.95)';
+                        ctx.shadowBlur = 10;
+                        ctx.strokeStyle = '#0b0f19';
+                        ctx.lineWidth = 3.2;
+                        if (pv.vertical) {
+                            const chars = Array.from(pv.text).slice(0, 7);
+                            for (let ci = 0; ci < chars.length; ci++) {
+                                const cy = py + (ci - chars.length / 2) * 18;
+                                ctx.strokeText(chars[ci], px, cy);
+                                ctx.fillStyle = pv.gold ? '#fef08a' : '#f8fafc';
+                                ctx.fillText(chars[ci], px, cy);
+                            }
+                        } else {
+                            ctx.strokeText(pv.text, px, py);
+                            ctx.fillStyle = pv.gold ? '#fef08a' : '#f8fafc';
+                            ctx.fillText(pv.text, px, py);
+                            ctx.font = 'bold 11px "KaiTi", "STKaiti", "Songti SC", serif';
+                            ctx.fillStyle = '#fca5a5';
+                            ctx.fillText(pv.title, px, py + 17);
+                        }
+                        ctx.restore();
+                    }
                     ctx.restore();
                 }
             }
@@ -37453,10 +37836,10 @@
                     '<strong>G - Blueprint:</strong> Deploys a zone where Christian\'s attacks ignore 100% of enemy defense; ascending grants a shield. <em>(3s duration)</em>'
                 ],
                 bai: [
-                    '<strong>Basic - Ink Shot:</strong> Fires ink bolts; every 4th shot deals heavy bonus damage and grants a 20% true-damage Art buff.',
-                    '<strong>Q - Fresh Ideas:</strong> Slashes a cross-shaped ink burst forward, dealing bonus true damage when Art-buffed. <em>(5s cooldown)</em>',
-                    '<strong>E - Ink Zone:</strong> Creates a protective ink pool, dashes to the cursor with an ink explosion, and grants the Art buff. <em>(6s cooldown)</em>',
-                    '<strong>F - Continuous Ink Slash:</strong> Unleashes a 3-second whirlwind of ink slashes around Bai while moving at reduced speed. <em>(24s cooldown)</em>'
+                    '<strong>Basic - Brushstroke Cleave:</strong> Sweeps ink-blade slashes; every 4th strike cleaves wide for heavy damage and grants Poetic Inspiration.',
+                    '<strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes forward, dealing bonus damage when inspired. <em>(5s cooldown)</em>',
+                    '<strong>E - Inkwell Step:</strong> Marks a spot, then dashes into a protective Ink Sanctuary with an ink explosion and grants Poetic Inspiration. <em>(6s cooldown)</em>',
+                    '<strong>F - Tempest of a Thousand Verses:</strong> Unleashes a swirling 4-second tempest of ink-sword slashes around Bai while moving at reduced speed. <em>(24s cooldown)</em>'
                 ],
                 lune: [
                     '<strong>Passive - Moon Mark:</strong> Every 3rd basic hit or ability applies a Moon Mark that amplifies Lune\'s next hit.',
@@ -37940,10 +38323,10 @@
                     '<strong>G - Blueprint:</strong> Deploys a 240-radius Blueprint Zone for 3s granting 100% defense penetration (ascending at 4 charges grants +700 shield).'
                 ],
                 bai: [
-                    '<strong>Basic - Ink Shot:</strong> Fires 80-damage ink projectiles; every 4th basic shot deals 300 damage and grants the Art buff (🎨 +20% bonus true damage on the next ability). <em>(0.5s cooldown)</em>',
-                    '<strong>Q - Fresh Ideas:</strong> Slashes a cross-shaped ink burst dealing 1,000 damage (+20% bonus true damage if Art-buffed). <em>(5s cooldown)</em>',
-                    '<strong>E - Ink Zone:</strong> Leaves an ink zone (20% damage reduction), dashes to the cursor with a 580-damage ink explosion (150 radius + slow), and grants the Art buff. <em>(6s cooldown)</em>',
-                    '<strong>F - Continuous Ink Slash:</strong> Channels for 3s at 20% movement speed, slashing all enemies within 150 radius for 120 damage every 0.1s (up to 3,600 total damage). <em>(24s cooldown)</em>'
+                    '<strong>Basic - Brushstroke Cleave:</strong> Sweeps 80-damage ink-blade slashes; every 4th strike unleashes a wide 300-damage cleave and grants Poetic Inspiration (+20% bonus damage on the next ability). <em>(0.5s cooldown)</em>',
+                    '<strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes dealing 1,000 damage (+20% bonus damage if inspired). <em>(5s cooldown)</em>',
+                    '<strong>E - Inkwell Step:</strong> First cast places an ink seal marker; recast dashes into an Ink Sanctuary (speed boost & protection) with a 580-damage ink explosion (150 radius + slow) and grants Poetic Inspiration. <em>(6s cooldown)</em>',
+                    '<strong>F - Tempest of a Thousand Verses:</strong> Channels for 4s at 20% movement speed, unleashing a swirling storm of ink-sword slashes within 175 radius. <em>(24s cooldown)</em>'
                 ],
                 lune: [
                     '<strong>Passive - Moon Mark:</strong> Every 3rd basic hit or ability applies a Moon Mark; Lune\'s attacks detonate marks for bonus lunar damage.',
@@ -42475,32 +42858,36 @@
                 ctx.rotate(this.angle);
 
                 if (isEliteCole) {
-                    // Elite Soldier tactical olive-drab & charcoal combat armor suit
-                    ctx.fillStyle = '#365314';
-                    ctx.strokeStyle = '#1a2e05';
+                    // Elite Soldier crimson-red & yellow-star combat armor suit
+                    ctx.fillStyle = '#b91c1c';
+                    ctx.strokeStyle = '#7f1d1d';
                     ctx.lineWidth = 2.2;
                     ctx.beginPath();
                     ctx.arc(0, 0, this.radius - 1, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.stroke();
                     // Armored shoulder pauldrons & chest webbing
-                    ctx.fillStyle = '#1e293b';
+                    ctx.fillStyle = '#450a0a';
                     ctx.fillRect(-9, -14, 16, 28);
-                    ctx.strokeStyle = '#84cc16';
-                    ctx.lineWidth = 1.4;
+                    ctx.strokeStyle = '#facc15';
+                    ctx.lineWidth = 1.5;
                     ctx.strokeRect(-9, -14, 16, 28);
-                    // Gold rank insignia
+                    // 5-pointed golden yellow star insignia on armor
                     ctx.fillStyle = '#facc15';
                     ctx.beginPath();
-                    ctx.moveTo(-4, -5);
-                    ctx.lineTo(1, 0);
-                    ctx.lineTo(-4, 5);
+                    for (let si = 0; si < 10; si++) {
+                        const sr = si % 2 === 0 ? 5.6 : 2.3;
+                        const sa = (si * Math.PI / 5) - Math.PI / 2;
+                        const sxp = -2 + Math.cos(sa) * sr;
+                        const syp = Math.sin(sa) * sr;
+                        if (si === 0) ctx.moveTo(sxp, syp); else ctx.lineTo(sxp, syp);
+                    }
                     ctx.closePath();
                     ctx.fill();
                     // Spec-ops angular helmet visor
                     ctx.fillStyle = '#090d16';
                     ctx.fillRect(-5, -this.radius * 0.68, 13, this.radius * 1.36);
-                    ctx.fillStyle = this.headshotBullets > 0 ? '#ef4444' : '#84cc16';
+                    ctx.fillStyle = this.headshotBullets > 0 ? '#ef4444' : '#facc15';
                     ctx.beginPath();
                     ctx.moveTo(4, -9);
                     ctx.lineTo(10, -5);
@@ -43667,41 +44054,45 @@
                     ctx.save();
                     ctx.translate(sx, sy);
                     ctx.rotate(aim);
-                    // Olive-drab armored military combat suit over Guest's body
-                    ctx.fillStyle = '#365314';
-                    ctx.strokeStyle = '#1a2e05';
+                    // Crimson-red armored military combat suit over Guest's body
+                    ctx.fillStyle = '#b91c1c';
+                    ctx.strokeStyle = '#7f1d1d';
                     ctx.lineWidth = 2.4;
                     ctx.beginPath();
                     ctx.arc(0, 0, this.radius - 1, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.stroke();
-                    // Tactical plate carrier vest & ammo pouches
-                    ctx.fillStyle = '#1e293b';
+                    // Tactical plate carrier vest & crimson mag pouches
+                    ctx.fillStyle = '#450a0a';
                     ctx.fillRect(-10, -13, 18, 26);
-                    ctx.strokeStyle = '#65a30d';
+                    ctx.strokeStyle = '#facc15';
                     ctx.lineWidth = 1.5;
                     ctx.strokeRect(-10, -13, 18, 26);
                     // 3 front ammo mag pouches
-                    ctx.fillStyle = '#4d7c0f';
+                    ctx.fillStyle = '#991b1b';
                     ctx.fillRect(-3, -10, 5, 5);
                     ctx.fillRect(-3, -2.5, 5, 5);
                     ctx.fillRect(-3, 5, 5, 5);
-                    // Gold military sergeant chevron on shoulder/chest
-                    ctx.strokeStyle = '#facc15';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.moveTo(-7, -4);
-                    ctx.lineTo(-4, 0);
-                    ctx.lineTo(-7, 4);
-                    ctx.stroke();
-                    // Tactical combat helmet rim & dark ballistic visor
-                    ctx.fillStyle = '#1a2e05';
+                    // Crimson combat helmet rim & golden-yellow tactical visor
+                    ctx.fillStyle = '#7f1d1d';
                     ctx.beginPath();
                     ctx.arc(-2, 0, this.radius * 0.66, Math.PI * 0.55, -Math.PI * 0.55, false);
                     ctx.closePath();
                     ctx.fill();
+                    // 5-pointed golden yellow star emblem on helmet/chest
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    for (let si = 0; si < 10; si++) {
+                        const sr = si % 2 === 0 ? 5.6 : 2.3;
+                        const sa = (si * Math.PI / 5) - Math.PI / 2;
+                        const sxp = -5 + Math.cos(sa) * sr;
+                        const syp = Math.sin(sa) * sr;
+                        if (si === 0) ctx.moveTo(sxp, syp); else ctx.lineTo(sxp, syp);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
                     ctx.fillStyle = '#0f172a';
-                    ctx.strokeStyle = '#84cc16';
+                    ctx.strokeStyle = '#facc15';
                     ctx.lineWidth = 1.4;
                     ctx.fillRect(3, -8, 6, 16);
                     ctx.strokeRect(3, -8, 6, 16);
@@ -66245,6 +66636,42 @@
             }
         ]);
 
+        registerSkins('bai', [
+            { name: 'default', rarity: 'default', icon: null },
+            {
+                name: 'Poetic Sword',
+                rarity: 'mythical',
+                icon: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+                      <defs>
+                        <radialGradient id="inkBg" cx="50%" cy="50%" r="54%">
+                          <stop offset="0%" stop-color="#1e293b"/>
+                          <stop offset="70%" stop-color="#0b0f19"/>
+                          <stop offset="100%" stop-color="#020617"/>
+                        </radialGradient>
+                        <linearGradient id="poetBlade" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#f8fafc"/>
+                          <stop offset="55%" stop-color="#fde68a"/>
+                          <stop offset="100%" stop-color="#f59e0b"/>
+                        </linearGradient>
+                      </defs>
+                      <circle cx="60" cy="60" r="54" fill="url(#inkBg)" stroke="#f59e0b" stroke-width="4"/>
+                      <circle cx="60" cy="60" r="44" fill="none" stroke="#f8fafc" stroke-width="1.6" stroke-dasharray="14 8" opacity="0.65"/>
+                      <!-- Flowing White-Jade Scholar Robe & Obsidian Ink Fold -->
+                      <circle cx="56" cy="62" r="28" fill="#f8fafc" stroke="#0f172a" stroke-width="3"/>
+                      <path d="M 38 42 A 28 28 0 0 0 42 86 L 62 62 Z" fill="#0f172a"/>
+                      <line x1="42" y1="44" x2="72" y2="80" stroke="#dc2626" stroke-width="5"/>
+                      <line x1="45" y1="42" x2="75" y2="78" stroke="#f59e0b" stroke-width="2"/>
+                      <!-- Poetic Ink-Wash Sword -->
+                      <polygon points="28,94 94,26 102,22 98,30 34,98" fill="url(#poetBlade)" stroke="#0b0f19" stroke-width="1.5"/>
+                      <!-- Cinnabar Poetry Seal -->
+                      <rect x="76" y="72" width="24" height="24" rx="3" fill="#b91c1c" stroke="#fde68a" stroke-width="2"/>
+                      <text x="88" y="89" text-anchor="middle" fill="#fef3c7" font-size="14" font-weight="bold" font-family="serif">詩</text>
+                    </svg>
+                `)
+            }
+        ]);
+
         registerSkins('guest', [
             { name: 'default', rarity: 'default', icon: null },
             {
@@ -66252,12 +66679,13 @@
                 rarity: 'common',
                 icon: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-                      <circle cx="60" cy="60" r="54" fill="#1a2e05" stroke="#84cc16" stroke-width="4"/>
-                      <circle cx="60" cy="62" r="32" fill="#365314" stroke="#1e293b" stroke-width="3"/>
-                      <path d="M 30 52 Q 60 22 90 52 Z" fill="#1a2e05" stroke="#65a30d" stroke-width="2.5"/>
-                      <rect x="38" y="52" width="44" height="10" rx="3" fill="#0f172a" stroke="#84cc16" stroke-width="1.8"/>
-                      <rect x="42" y="68" width="36" height="24" rx="4" fill="#1e293b" stroke="#65a30d" stroke-width="2"/>
-                      <polyline points="52,78 60,72 68,78" fill="none" stroke="#facc15" stroke-width="3"/>
+                      <circle cx="60" cy="60" r="54" fill="#7f1d1d" stroke="#facc15" stroke-width="4"/>
+                      <circle cx="60" cy="62" r="32" fill="#b91c1c" stroke="#450a0a" stroke-width="3"/>
+                      <path d="M 30 52 Q 60 22 90 52 Z" fill="#991b1b" stroke="#facc15" stroke-width="2.5"/>
+                      <rect x="38" y="52" width="44" height="10" rx="3" fill="#0f172a" stroke="#facc15" stroke-width="1.8"/>
+                      <rect x="42" y="68" width="36" height="24" rx="4" fill="#450a0a" stroke="#ef4444" stroke-width="2"/>
+                      <!-- Golden 5-Pointed Star Emblem -->
+                      <polygon points="60,71 62.6,77.2 69.2,77.6 64.1,81.8 65.8,88.2 60,84.6 54.2,88.2 55.9,81.8 50.8,77.6 57.4,77.2" fill="#facc15" stroke="#fef08a" stroke-width="0.8"/>
                     </svg>
                 `)
             }
@@ -66270,12 +66698,14 @@
                 rarity: 'common',
                 icon: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-                      <circle cx="60" cy="60" r="54" fill="#0f172a" stroke="#84cc16" stroke-width="4"/>
-                      <circle cx="56" cy="62" r="30" fill="#365314" stroke="#1a2e05" stroke-width="3"/>
-                      <polygon points="36,52 78,48 74,62 36,60" fill="#090d16" stroke="#84cc16" stroke-width="2"/>
+                      <circle cx="60" cy="60" r="54" fill="#7f1d1d" stroke="#facc15" stroke-width="4"/>
+                      <circle cx="56" cy="62" r="30" fill="#b91c1c" stroke="#450a0a" stroke-width="3"/>
+                      <polygon points="36,52 78,48 74,62 36,60" fill="#090d16" stroke="#facc15" stroke-width="2"/>
+                      <!-- Golden 5-Pointed Star Emblem -->
+                      <polygon points="56,28 58.6,34.2 65.2,34.6 60.1,38.8 61.8,45.2 56,41.6 50.2,45.2 51.9,38.8 46.8,34.6 53.4,34.2" fill="#facc15" stroke="#fef08a" stroke-width="0.8"/>
                       <!-- Sharp Angular Tactical Rifle -->
-                      <polygon points="24,84 86,74 108,78 96,86 24,92" fill="#1e293b" stroke="#e2e8f0" stroke-width="2"/>
-                      <polygon points="78,86 102,84 94,92" fill="#cbd5e1"/>
+                      <polygon points="24,84 86,74 108,78 96,86 24,92" fill="#1e293b" stroke="#facc15" stroke-width="2"/>
+                      <polygon points="78,86 102,84 94,92" fill="#ef4444"/>
                     </svg>
                 `)
             }
