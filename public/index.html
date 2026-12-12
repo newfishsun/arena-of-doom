@@ -3245,8 +3245,8 @@
                         <p>Bai is a skilled poet who harnesses the power of ink-based attacks. Each movement tells a story written in damage.</p>
                         <h4>Abilities</h4>
                         <p><strong>Basic - Brushstroke Cleave:</strong> Sweeps an ink-blade slash (80 damage); every 4th strike unleashes a wide cleave (300 damage) and grants Poetic Inspiration (20% bonus damage on next ability). <em>(0.5s cooldown)</em></p>
-                        <p><strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes forward dealing 1,000 damage (+20% bonus damage when inspired). <em>(5s cooldown)</em></p>
-                        <p><strong>E - Inkwell Step:</strong> Places an ink seal marker, then recasts to dash into an Ink Sanctuary (damage reduction & speed boost), triggering a 580-damage ink burst (150 radius + slow) and granting Poetic Inspiration. <em>(6s cooldown)</em></p>
+                        <p><strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes forward dealing 1,000 damage (+20% bonus damage when inspired). <em>(4.5s cooldown)</em></p>
+                        <p><strong>E - Inkwell Step:</strong> Places an ink seal marker, then recasts to dash into an Ink Sanctuary (speed boost & enhanced basic attacks until the zone ends), triggering a 600-damage ink burst (150 radius + slow) and granting Poetic Inspiration. <em>(6s cooldown)</em></p>
                         <p><strong>F - Tempest of a Thousand Verses:</strong> Channels a swirling ink-sword storm for 4 seconds around Bai (175 radius) while moving at 20% speed. <em>(24s cooldown)</em></p>
                     </div>
                 </div>
@@ -8116,37 +8116,32 @@
                             this.y = liveOwner.y + Math.sin(baseAng) * fwd + Math.sin(perpAng) * lat;
                             this.angle = baseAng;
                         }
-                        if (this.hoverTimer <= 0) {
-                            this.hoverTimer = 0;
-                            // Find nearest living teammate (excluding Branson) or enemy
-                            let bestTarget = null;
-                            let bestDist = 99999;
+                        const pickBransonETarget = () => {
+                            // Closest injured teammate vs closest enemy (whichever is closer wins!).
+                            // Full-HP teammates are NOT prioritized and only used as fallback if no injured ally or enemy exists.
+                            let bestPrimary = null, bestPrimaryDist = Infinity;
+                            let bestFullAlly = null, bestFullAllyDist = Infinity;
                             for (let e of entities) {
                                 if (!e || e.dead || !(e instanceof Entity) || e === liveOwner || e === this.owner || e.isTargetable === false) continue;
-                                // Skip full-HP teammates if an enemy or injured teammate is available
-                                const isAlly = e.team === this.team;
-                                if (isAlly && e.hp >= e.maxHp) continue;
+                                if (e.isDrone || e.noKillCredit || e.isOnlineSummonProxy) continue;
                                 const d = Math.hypot(e.x - this.x, e.y - this.y);
-                                if (d < bestDist) {
-                                    bestDist = d;
-                                    bestTarget = e;
+                                const isAlly = e.team === this.team;
+                                if (isAlly && e.hp >= e.maxHp) {
+                                    if (d < bestFullAllyDist) { bestFullAllyDist = d; bestFullAlly = e; }
+                                } else {
+                                    if (d < bestPrimaryDist) { bestPrimaryDist = d; bestPrimary = e; }
                                 }
                             }
-                            if (!bestTarget) {
-                                for (let e of entities) {
-                                    if (!e || e.dead || !(e instanceof Entity) || e === liveOwner || e === this.owner || e.isTargetable === false) continue;
-                                    const d = Math.hypot(e.x - this.x, e.y - this.y);
-                                    if (d < bestDist) {
-                                        bestDist = d;
-                                        bestTarget = e;
-                                    }
-                                }
-                            }
+                            return bestPrimary || bestFullAlly;
+                        };
+                        if (this.hoverTimer <= 0) {
+                            this.hoverTimer = 0;
+                            const bestTarget = pickBransonETarget();
                             this.speed = 820;
                             if (bestTarget) {
                                 this.target = bestTarget;
                                 this.isHoming = true;
-                                this.homingTurnRate = 0.25;
+                                this.homingTurnRate = 0.35;
                                 this.angle = Math.atan2(bestTarget.y - this.y, bestTarget.x - this.x);
                             }
                             this.vx = Math.cos(this.angle) * this.speed;
@@ -8154,6 +8149,32 @@
                         } else {
                             return;
                         }
+                    }
+                    // Continuously track & follow the locked target (re-acquire with same distance/full-HP rules if target died)
+                    if (!this.target || this.target.dead || this.target.del) {
+                        let bestPrimary = null, bestPrimaryDist = Infinity;
+                        let bestFullAlly = null, bestFullAllyDist = Infinity;
+                        for (let e of entities) {
+                            if (!e || e.dead || !(e instanceof Entity) || e === liveOwner || e === this.owner || e.isTargetable === false) continue;
+                            if (e.isDrone || e.noKillCredit || e.isOnlineSummonProxy) continue;
+                            const d = Math.hypot(e.x - this.x, e.y - this.y);
+                            const isAlly = e.team === this.team;
+                            if (isAlly && e.hp >= e.maxHp) {
+                                if (d < bestFullAllyDist) { bestFullAllyDist = d; bestFullAlly = e; }
+                            } else {
+                                if (d < bestPrimaryDist) { bestPrimaryDist = d; bestPrimary = e; }
+                            }
+                        }
+                        this.target = bestPrimary || bestFullAlly;
+                    }
+                    if (this.target && !this.target.dead) {
+                        const desiredA = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+                        let da = desiredA - this.angle;
+                        while (da > Math.PI) da -= Math.PI * 2;
+                        while (da < -Math.PI) da += Math.PI * 2;
+                        this.angle += da * Math.min(1, dt * 14);
+                        this.vx = Math.cos(this.angle) * (this.speed || 820);
+                        this.vy = Math.sin(this.angle) * (this.speed || 820);
                     }
                     // Check collision with both teammates (heal 150 + heal Branson 150) and enemies (deal 250, NO self-heal on enemy hit!)
                     for (let e of entities) {
@@ -29709,10 +29730,12 @@
                 const sx = this.x + Math.cos(this.angle) * forwardOffset;
                 const sy = this.y + Math.sin(this.angle) * forwardOffset;
 
-                if (this.basicAttackCount >= 4) {
-                    // enhanced 4th hit — large forward calligraphy cleave
+                const enhancedByZone = !!this.inInkZone;
+                const enhancedByCount = this.basicAttackCount >= 4;
+                if (enhancedByZone || enhancedByCount) {
+                    // enhanced cleave (from Ink Sanctuary zone or 4th basic strike)
                     dmg = 300;
-                    this.basicAttackCount = 0;
+                    if (enhancedByCount) this.basicAttackCount = 0;
                     const range = 150, arc = Math.PI/2;
                     if (isPoetic) {
                         particles.push(new Slash(sx, sy, this.angle, range + 14, arc * 1.15, '#0b0f19'));
@@ -29735,9 +29758,11 @@
                             }
                         }
                     }
-                    this.hasInkDamage = true;
-                    this.inkDamageTimer = 3;
-                    if (this.isPlayer) addKillMsg(isPoetic ? '📜 Poetic Inspiration!' : '🎨 Brushstroke Empowered!');
+                    if (enhancedByCount) {
+                        this.hasInkDamage = true;
+                        this.inkDamageTimer = 3;
+                        if (this.isPlayer) addKillMsg(isPoetic ? '📜 Poetic Inspiration!' : '🎨 Brushstroke Empowered!');
+                    }
                 } else {
                     // normal basic = crisp forward ink slash
                     const range = 100, arc = Math.PI/2;
@@ -29764,7 +29789,7 @@
             
             // Q - Cross-Calligraphy
             freshIdeas() {
-                this.qCD = 5;
+                this.qCD = 4.5;
                 const isPoetic = this.isPoeticSwordSkin();
                 const slashDist = 220;
                 const slashArc = Math.PI/2.5; // wider slashes
@@ -29852,7 +29877,7 @@
                     if (e !== this && !e.dead && e instanceof Entity && e.team !== this.team) {
                         let d = Math.sqrt((e.x - this.x)**2 + (e.y - this.y)**2);
                         if (d < 150) {
-                            e.takeDamage(580, this);
+                            e.takeDamage(600, this);
                             e.slowTimer = Math.max(e.slowTimer, 2);
                         }
                     }
@@ -37837,8 +37862,8 @@
                 ],
                 bai: [
                     '<strong>Basic - Brushstroke Cleave:</strong> Sweeps ink-blade slashes; every 4th strike cleaves wide for heavy damage and grants Poetic Inspiration.',
-                    '<strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes forward, dealing bonus damage when inspired. <em>(5s cooldown)</em>',
-                    '<strong>E - Inkwell Step:</strong> Marks a spot, then dashes into a protective Ink Sanctuary with an ink explosion and grants Poetic Inspiration. <em>(6s cooldown)</em>',
+                    '<strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes forward, dealing bonus damage when inspired. <em>(4.5s cooldown)</em>',
+                    '<strong>E - Inkwell Step:</strong> Marks a spot, then dashes into an Ink Sanctuary (enhancing basic attacks until the zone ends) with a 600-damage ink burst and Poetic Inspiration. <em>(6s cooldown)</em>',
                     '<strong>F - Tempest of a Thousand Verses:</strong> Unleashes a swirling 4-second tempest of ink-sword slashes around Bai while moving at reduced speed. <em>(24s cooldown)</em>'
                 ],
                 lune: [
@@ -38324,8 +38349,8 @@
                 ],
                 bai: [
                     '<strong>Basic - Brushstroke Cleave:</strong> Sweeps 80-damage ink-blade slashes; every 4th strike unleashes a wide 300-damage cleave and grants Poetic Inspiration (+20% bonus damage on the next ability). <em>(0.5s cooldown)</em>',
-                    '<strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes dealing 1,000 damage (+20% bonus damage if inspired). <em>(5s cooldown)</em>',
-                    '<strong>E - Inkwell Step:</strong> First cast places an ink seal marker; recast dashes into an Ink Sanctuary (speed boost & protection) with a 580-damage ink explosion (150 radius + slow) and grants Poetic Inspiration. <em>(6s cooldown)</em>',
+                    '<strong>Q - Cross-Calligraphy:</strong> Carves a four-way cross of ink slashes dealing 1,000 damage (+20% bonus damage if inspired). <em>(4.5s cooldown)</em>',
+                    '<strong>E - Inkwell Step:</strong> First cast places an ink seal marker; recast dashes into an Ink Sanctuary (speed boost & enhanced basic attacks until the zone ends) with a 600-damage ink explosion (150 radius + slow) and grants Poetic Inspiration. <em>(6s cooldown)</em>',
                     '<strong>F - Tempest of a Thousand Verses:</strong> Channels for 4s at 20% movement speed, unleashing a swirling storm of ink-sword slashes within 175 radius. <em>(24s cooldown)</em>'
                 ],
                 lune: [
@@ -48586,19 +48611,19 @@
                 if (this.fCD > 0) this.fCD = Math.max(0, this.fCD - dt);
                 if (this.rCD > 0) this.rCD = Math.max(0, this.rCD - dt);
 
-                // Passive: Teammates near Branson's radius heal 40 HP/s and charge F ability 50% faster
-                // (Branson's own F ability also charges 50% faster passively / when near teammates!)
-                if (this.fCD > 0) {
-                    this.fCD = Math.max(0, this.fCD - 0.5 * dt);
-                }
+                // Passive: Teammates near Branson's radius heal 40 HP/s and charge F ability 50% faster.
+                // Branson's own F cooldown ONLY speeds up when at least one living teammate is actually inside his radius!
                 this._passiveHealAccum = (this._passiveHealAccum || 0) + dt;
                 const emitOnlineHealTick = this._passiveHealAccum >= 0.5;
                 if (emitOnlineHealTick) this._passiveHealAccum -= 0.5;
 
+                let hasNearbyTeammate = false;
                 for (let e of entities) {
                     if (!e || e.dead || !(e instanceof Entity) || e === this || e.team !== this.team || e.isTargetable === false) continue;
+                    if (e.isDrone || e.noKillCredit || e.isOnlineSummonProxy) continue;
                     const d = Math.hypot(e.x - this.x, e.y - this.y);
                     if (d <= this.passiveRadius) {
+                        hasNearbyTeammate = true;
                         // Heal 40 HP per second
                         e.hp = Math.min(e.maxHp, e.hp + 40 * dt);
                         if (emitOnlineHealTick && typeof safeApplyStatus === 'function' && typeof OnlinePlayerProxy !== 'undefined' && e instanceof OnlinePlayerProxy) {
@@ -48609,6 +48634,9 @@
                             e.fCD = Math.max(0, e.fCD - 0.5 * dt);
                         }
                     }
+                }
+                if (hasNearbyTeammate && this.fCD > 0) {
+                    this.fCD = Math.max(0, this.fCD - 0.5 * dt);
                 }
 
                 const stunnedOrFrozen = (this.stunTimer > 0 || this.freezeTimer > 0);
@@ -53515,7 +53543,7 @@
             else if(p instanceof Monza){c1=p.qCD;m1=15;c2=p.eCD;m2=10;c3=p.fCD;m3=17;c4=0;m4=1;}
             else if(p instanceof Faik){c1=p.qCD;m1=7;c2=p.eCD;m2=5;c3=p.fCD;m3=22;c4=0;m4=1;}
             else if(p instanceof Vival){c1=p.qCD;m1=5.2;c2=p.eCD;m2=9;c3=p.fCD;m3=15.5;c4=p.gCD;m4=90;}
-            else if(p instanceof Bai){ c1 = p.qCD; m1 = 5; c2 = p.eCD; m2 = 6; c3 = p.fCD; m3 = 24; c4 = p.rCD; m4 = 24; }
+            else if(p instanceof Bai){ c1 = p.qCD; m1 = 4.5; c2 = p.eCD; m2 = 6; c3 = p.fCD; m3 = 24; c4 = p.rCD; m4 = 24; }
             else if(p instanceof Apollo){ c1 = p.qCD; m1 = 7; c2 = p.eCD; m2 = 5; c3 = p.fCD; m3 = 40; c4 = p.rCD; m4 = 40; }
             else if(p instanceof Lune){ c1 = p.qCD; m1 = 5; c2 = p.eCD; m2 = 6; c3 = p.fCD; m3 = 15; c4 = 0; m4 = 1; }
             else if(p instanceof BrunoAlexander){ c1 = p.qCD; m1 = 11; c2 = p.eCD; m2 = 6; c3 = p.fCD; m3 = 18; c4 = p.gCD; m4 = 20; }
