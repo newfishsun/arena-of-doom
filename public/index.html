@@ -70793,10 +70793,15 @@ if (typeof module !== 'undefined' && module.exports) {
         window.getMobileAbilityIndicatorSpec = function(p, slot) {
             if (!p) return { shape: 'line', range: 260, width: 40 };
             let target = p;
-            if (p.constructor && p.constructor.name === 'Chimera' && p.copiedAvatar && (slot === 'basic' || slot === 'q' || slot === 'e')) {
-                target = p.copiedAvatar;
+            let forcedClassName = '';
+            if (p.constructor && p.constructor.name === 'Chimera' && p.chimeraMode && (slot === 'basic' || slot === 'q' || slot === 'e')) {
+                if (p.copiedAvatar) {
+                    target = p.copiedAvatar;
+                } else if (p.copiedHeroClass && p.copiedHeroClass.name) {
+                    forcedClassName = p.copiedHeroClass.name;
+                }
             }
-            const cname = (target.constructor && target.constructor.name) ? target.constructor.name : '';
+            const cname = forcedClassName || ((target.constructor && target.constructor.name) ? target.constructor.name : '');
 
             // Exact hand-verified overrides for complex/stateful/dev heroes (takes priority over auto-extracted table)
             const overrides = {
@@ -70810,14 +70815,14 @@ if (typeof module !== 'undefined' && module.exports) {
                     basic: { shape: 'line', range: 180, width: 60 },
                     q: { shape: 'line', range: 1000, width: 32 },
                     e: { shape: 'dash', range: 300, width: 44 },
-                    f: { shape: 'none' },
+                    f: { shape: 'circle', radius: 300 },
                     g: { shape: 'none' }
                 },
                 LightHero: {
                     basic: { shape: 'line', range: 260, width: 26 },
                     q: { shape: 'circle', radius: 150 },
                     e: { shape: 'dash', range: 280, width: 42 },
-                    f: { shape: 'none' }
+                    f: { shape: 'circle', radius: 200 }
                 },
                 Edgar: {
                     basic: { shape: 'line', range: target.empStab ? 200 : 150, width: 28 },
@@ -70826,11 +70831,11 @@ if (typeof module !== 'undefined' && module.exports) {
                     f: { shape: 'dash', range: 1200, width: 46, holdToCast: true }
                 },
                 BrunoAlexander: {
-                    basic: { shape: 'line', range: 900, width: 28 },
-                    q: { shape: 'dash', range: 180, width: 42, holdToCast: true },
-                    e: { shape: 'line', range: 1000, width: 32 },
-                    f: { shape: 'cone', range: 270, arc: 2.09, holdToCast: true },
-                    g: { shape: 'line', range: 1200, width: 36 }
+                    basic: { shape: 'line', range: 900, width: (target.ascended && target.form === 'justice') ? 36 : 28 },
+                    q: (target.ascended && target.form === 'justice') ? { shape: 'none', holdToCast: true } : { shape: 'dash', range: 180, width: 42 },
+                    e: (target.ascended && target.form === 'justice') ? { shape: 'cone', range: 230, arc: 2.1 } : { shape: 'line', range: 1000, width: 32 },
+                    f: (target.ascended && target.form === 'justice') ? { shape: 'circle', radius: 260 } : { shape: 'cone', range: 270, arc: 2.09 },
+                    g: (target.ascended && target.form === 'justice') ? { shape: 'line', range: 1200, width: 64 } : { shape: 'none' }
                 },
                 Noob: {
                     basic: { shape: 'cone', range: 185, arc: 2.33 },
@@ -70846,7 +70851,7 @@ if (typeof module !== 'undefined' && module.exports) {
                 },
                 Paul: {
                     basic: { shape: 'line', range: 800, width: 28 },
-                    q: { shape: 'cone', range: 350, arc: 0.6 },
+                    q: { shape: 'multishot', range: 350, count: 5, spread: 0.6 },
                     e: { shape: 'line', range: 520, width: 32 },
                     f: { shape: 'none' }
                 },
@@ -70888,29 +70893,29 @@ if (typeof module !== 'undefined' && module.exports) {
                     f: { shape: 'none' }
                 },
                 Buster: {
-                    basic: { shape: 'line', range: 300, width: 28 },
+                    basic: { shape: 'multishot', range: 300, count: 5, spread: 0.65 },
                     q: { shape: 'none' },
                     e: { shape: 'dash', range: 250, width: 42 },
-                    f: { shape: 'none' },
+                    f: { shape: 'circle', radius: 300 },
                     g: { shape: 'none' }
                 },
                 Melvin: {
                     basic: { shape: 'line', range: 350, width: 28 },
-                    q: { shape: 'none' },
-                    e: { shape: 'blink', range: 200, aoeRadius: 28, canCrossWalls: true },
+                    q: { shape: 'circle', radius: 250 },
+                    e: { shape: 'blink', range: 200, aoeRadius: 250, canCrossWalls: true },
                     f: { shape: 'none' }
                 },
                 Ren: {
-                    basic: { shape: 'line', range: 500, width: 26 },
-                    q: { shape: 'line', range: 500, width: 32 },
-                    e: { shape: 'blink', range: 200, aoeRadius: 28, canCrossWalls: true },
+                    basic: { shape: 'line', range: target.enhancedAttack ? 500 : 400, width: target.enhancedAttack ? 34 : 24 },
+                    q: { shape: 'multishot', range: 500, count: 10, spread: 9 * 0.12 },
+                    e: { shape: 'blink', range: 200, aoeRadius: 300, canCrossWalls: true },
                     f: { shape: 'line', range: 800, width: 38 }
                 },
                 Chimera: {
-                    basic: { shape: 'line', range: 900, width: 28 },
-                    q: { shape: 'none' },
+                    basic: { shape: 'cone', range: 140, arc: 1.57 },
+                    q: { shape: 'line', range: 800, width: 90 },
                     e: { shape: 'dash', range: 300, width: 42 },
-                    f: { shape: 'none' },
+                    f: { shape: 'cone', range: 800, arc: 0.52 },
                     g: { shape: 'none' }
                 },
                 Benjamin: {
@@ -70932,16 +70937,18 @@ if (typeof module !== 'undefined' && module.exports) {
                     f: { shape: 'ground', range: 300, aoeRadius: 220 }
                 },
                 RacingDuo: {
-                    basic: { shape: 'line', range: 600, width: 26 },
+                    basic: { shape: 'multishot', range: 600, count: 5, spread: 0.55 },
                     q: { shape: 'none' },
                     e: { shape: 'line', range: 500, width: 32 },
                     f: { shape: 'ground', range: 400, aoeRadius: 75 },
                     g: { shape: 'none' }
                 },
                 Noli: {
-                    basic: target.voidForm ? { shape: 'blink', range: 400, aoeRadius: 30, canCrossWalls: true } : { shape: 'cone', range: 160, arc: 2.09 },
-                    q: { shape: 'line', range: 1000, width: 32 },
-                    e: { shape: 'none' },
+                    basic: target.voidForm
+                        ? (target.voidCasts === 3 ? { shape: 'line', range: 1000, width: 26 } : { shape: 'blink', range: 400, aoeRadius: 30, canCrossWalls: true })
+                        : { shape: 'cone', range: 160, arc: 2.09 },
+                    q: { shape: 'none' },
+                    e: { shape: 'dash', range: 520, width: 44, holdToCast: true },
                     f: { shape: 'none' },
                     g: { shape: 'none' }
                 },
@@ -70972,10 +70979,10 @@ if (typeof module !== 'undefined' && module.exports) {
                     f: { shape: 'none' }
                 },
                 Bai: {
-                    basic: { shape: 'cone', range: 150, arc: 1.57 },
-                    q: { shape: 'cone', range: 220, arc: 1.26 },
+                    basic: (target.inInkZone || (target.enhancedBasicTimer && target.enhancedBasicTimer > 0)) ? { shape: 'cone', range: 185, arc: 2.0 } : { shape: 'cone', range: 150, arc: 1.57 },
+                    q: { shape: 'cross', range: 115, width: 38, arms: 4, angleOffset: Math.PI / 4, forwardOffset: 110 },
                     e: { shape: 'ground', range: 500, aoeRadius: 150 },
-                    f: { shape: 'none' }
+                    f: { shape: 'circle', radius: 260 }
                 },
                 Zeus: {
                     basic: { shape: 'line', range: 520, width: 26 },
@@ -70990,11 +70997,36 @@ if (typeof module !== 'undefined' && module.exports) {
                     f: { shape: 'ground', range: 480, aoeRadius: 120, holdToCast: true }
                 },
                 BountyHunter: {
-                    basic: target.mode === 'rifle' ? { shape: 'line', range: 1000, width: 24 } : { shape: 'cone', range: 120, arc: 1.6 },
-                    q: { shape: 'cone', range: 200, arc: 2.2 },
-                    e: { shape: 'line', range: 1200, width: 30 },
-                    f: { shape: 'dash', range: 300, width: 44 },
+                    basic: target.mode === 'closed_escape'
+                        ? { shape: 'line', range: 1000, width: 30 }
+                        : { shape: 'circle', radius: target.linkedPrey ? 120 : 100 },
+                    q: target.mode === 'closed_escape'
+                        ? { shape: 'line', range: 1200, width: 44 }
+                        : { shape: 'circle', radius: 350 },
+                    e: target.mode === 'closed_escape'
+                        ? { shape: 'none' }
+                        : { shape: 'line', range: 1200, width: 40 },
+                    f: target.mode === 'closed_escape'
+                        ? { shape: 'dash', range: 300, width: 44 }
+                        : { shape: 'cone', range: 400, arc: 2.09 },
                     g: { shape: 'none' }
+                },
+                Ash: {
+                    basic: { shape: 'cone', range: 145, arc: 1.57 },
+                    q: target.mode === 'tank'
+                        ? { shape: 'line', range: 185, width: 46 }
+                        : { shape: 'line', range: 400, width: 32 },
+                    e: target.mode === 'tank'
+                        ? { shape: 'circle', radius: target.hasArmor ? 200 : 150 }
+                        : { shape: 'cone', range: 200, arc: 2.0 },
+                    f: { shape: 'none' },
+                    g: { shape: 'none' }
+                },
+                Acheron: {
+                    basic: { shape: 'line', range: target.transformed ? 200 : 160, width: 60 },
+                    q: { shape: 'ground', range: 450, aoeRadius: 120 },
+                    e: { shape: 'none' },
+                    f: { shape: 'none' }
                 },
                 Karen: {
                     basic: { shape: 'line', range: 520, width: 26 },
@@ -71011,13 +71043,13 @@ if (typeof module !== 'undefined' && module.exports) {
                 },
                 Jeffrey: {
                     basic: { shape: 'line', range: 520, width: 34 },
-                    q: { shape: 'dash', range: 184, width: 42 },
+                    q: target.mountedTarget ? { shape: 'none' } : { shape: 'dash', range: 184, width: 42 },
                     e: { shape: 'none' },
-                    f: { shape: 'ground', range: 460, aoeRadius: 140 }
+                    f: target.mountedTarget ? { shape: 'none' } : { shape: 'ground', range: 460, aoeRadius: 140 }
                 },
                 Don: {
                     basic: { shape: 'line', range: 350, width: 32 },
-                    q: { shape: 'line', range: 500, width: 44 },
+                    q: { shape: 'multishot', range: 500, count: 3, spread: 0.45 },
                     e: { shape: 'dash', range: 200, width: 44 },
                     f: { shape: 'circle', radius: 550 }
                 },
@@ -71036,7 +71068,7 @@ if (typeof module !== 'undefined' && module.exports) {
                 },
                 Fletcher: {
                     basic: { shape: 'line', range: 1200, width: 24 },
-                    q: { shape: 'none' },
+                    q: { shape: 'circle', radius: 420 },
                     e: { shape: 'line', range: 2000, width: 28, holdToCast: true },
                     f: { shape: 'none' }
                 },
@@ -71070,7 +71102,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     basic: { shape: 'line', range: 520, width: 26 },
                     q: { shape: 'line', range: 520, width: 32 },
                     e: { shape: 'none' },
-                    f: { shape: 'none' }
+                    f: { shape: 'circle', radius: 220 }
                 },
                 Guest: {
                     basic: { shape: 'cone', range: 150, arc: 1.4 },
@@ -71081,15 +71113,22 @@ if (typeof module !== 'undefined' && module.exports) {
                 },
                 Jimeka: {
                     basic: { shape: 'line', range: 600, width: 26 },
-                    q: { shape: 'line', range: 650, width: 34 },
-                    e: { shape: 'none' },
-                    f: { shape: 'none' },
+                    q: { shape: 'multishot', range: 650, count: 10, spread: (9 * Math.PI) / 36 },
+                    e: { shape: 'circle_trap', radius: 300, trapDist: 120, trapRadius: 42 },
+                    f: (() => {
+                        const eff = (target.currentFVariant && target.currentFVariant.effect) ? target.currentFVariant.effect : 'bigBang';
+                        if (eff === 'lightning') return { shape: 'cross', range: 500, width: 64, arms: 4, angleOffset: 0 };
+                        if (eff === 'freeze') return { shape: 'circle', radius: 350 };
+                        if (eff === 'fireworks') return { shape: 'circle', radius: 250 };
+                        if (eff === 'shield' || eff === 'speed') return { shape: 'circle', radius: 150 };
+                        return { shape: 'circle', radius: 400 };
+                    })(),
                     g: { shape: 'dash', range: 200, width: 42 }
                 },
                 Ronald: {
-                    basic: { shape: 'line', range: 148, width: 48 },
+                    basic: target.hasBall ? { shape: 'line', range: 148, width: 48 } : { shape: 'dash', range: 210, width: 44 },
                     q: target.hasBall ? { shape: 'line', range: 750, width: 36, holdToCast: true } : { shape: 'circle', radius: 150 },
-                    e: { shape: 'none' },
+                    e: target.hasBall ? { shape: 'cone', range: 215, arc: 3.0 } : { shape: 'dash', range: 320, width: 44 },
                     f: { shape: 'none' }
                 },
                 Wayne: {
@@ -71101,8 +71140,8 @@ if (typeof module !== 'undefined' && module.exports) {
                 Branson: {
                     basic: { shape: 'line', range: 560, width: 28 },
                     q: { shape: 'line', range: 740, width: 40 },
-                    e: { shape: 'line', range: 950, width: 36 },
-                    f: { shape: 'line', range: 880, width: 72 }
+                    e: { shape: 'multishot', range: 950, count: 5, spread: 0.72 },
+                    f: { shape: 'multishot', range: 880, count: 3, parallelSpacing: 76, width: 58 }
                 },
                 Inou: {
                     basic: { shape: 'line', range: 560, width: 28 },
@@ -71120,7 +71159,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     basic: { shape: 'line', range: 210, width: 56 },
                     q: target.ascended ? { shape: 'dash', range: 350, width: 64 } : { shape: 'line', range: 205, width: 56 },
                     e: target.ascended ? { shape: 'circle', radius: 240 } : { shape: 'dash', range: 520, width: 48, holdToCast: true },
-                    f: target.ascended ? { shape: 'ground', range: 450, aoeRadius: 150 } : { shape: 'line', range: 180, width: 64 },
+                    f: target.ascended ? { shape: 'ground', range: 650, aoeRadius: 150 } : { shape: 'dash', range: 330, width: 64 },
                     g: { shape: 'none' }
                 },
                 Zappa: {
@@ -71199,7 +71238,7 @@ if (typeof module !== 'undefined' && module.exports) {
             ctx.fillStyle = fillCol;
             ctx.lineWidth = 2.5;
 
-            if (spec.shape === 'circle') {
+            if (spec.shape === 'circle' || spec.shape === 'circle_trap') {
                 const rad = spec.radius || spec.range || 220;
                 ctx.beginPath();
                 ctx.arc(px, py, rad, 0, Math.PI * 2);
@@ -71207,6 +71246,124 @@ if (typeof module !== 'undefined' && module.exports) {
                 ctx.setLineDash([10, 6]);
                 ctx.stroke();
                 ctx.setLineDash([]);
+                // Subtle inner radius reference ring for clear distance judgment
+                ctx.save();
+                ctx.globalAlpha = alpha * 0.35;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(px, py, rad * 0.5, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                // Optional forward trap placement marker (e.g. Jimeka E banana peel at 120px ahead)
+                if (spec.shape === 'circle_trap' && spec.trapDist) {
+                    const tx = px + Math.cos(ang) * spec.trapDist;
+                    const ty = py + Math.sin(ang) * spec.trapDist;
+                    const tr = spec.trapRadius || 36;
+                    ctx.beginPath();
+                    ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(tx - 9, ty); ctx.lineTo(tx + 9, ty);
+                    ctx.moveTo(tx, ty - 9); ctx.lineTo(tx, ty + 9);
+                    ctx.stroke();
+                }
+            } else if (spec.shape === 'cross') {
+                const range = spec.range || 450;
+                const hw = (spec.width || 56) / 2;
+                const arms = spec.arms || 4;
+                const angleOffset = spec.angleOffset || 0;
+                const fwd = spec.forwardOffset || 0;
+                const cx = px + Math.cos(ang) * fwd;
+                const cy = py + Math.sin(ang) * fwd;
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(ang + angleOffset);
+                // Subtle outer reach ring so cross reach is instantly readable
+                ctx.save();
+                ctx.globalAlpha = alpha * 0.28;
+                ctx.setLineDash([8, 6]);
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, range, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+                // Draw each cross arm corridor + tip chevron
+                for (let i = 0; i < arms; i++) {
+                    ctx.save();
+                    ctx.rotate((Math.PI * 2 * i) / arms);
+                    ctx.beginPath();
+                    ctx.rect(0, -hw, range, hw * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Tip arrow
+                    ctx.beginPath();
+                    ctx.moveTo(range - 12, -hw * 0.75);
+                    ctx.lineTo(range + 8, 0);
+                    ctx.lineTo(range - 12, hw * 0.75);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                ctx.restore();
+            } else if (spec.shape === 'multishot') {
+                const range = spec.range || 500;
+                const count = Math.max(2, spec.count || 3);
+                const spread = spec.spread || 0.7;
+                const parallel = spec.parallelSpacing || 0;
+                const rayW = spec.width || 16;
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.rotate(ang);
+                if (parallel > 0) {
+                    // Parallel multi-lane shots (e.g. Branson F 3-lane wave)
+                    const halfSpan = ((count - 1) * parallel) / 2;
+                    for (let i = 0; i < count; i++) {
+                        const oy = -halfSpan + i * parallel;
+                        ctx.beginPath();
+                        ctx.rect(0, oy - rayW / 2, range, rayW);
+                        ctx.fill();
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(range - 10, oy - rayW * 0.45);
+                        ctx.lineTo(range + 7, oy);
+                        ctx.lineTo(range - 10, oy + rayW * 0.45);
+                        ctx.stroke();
+                    }
+                } else {
+                    // Fanned multi-projectile cone + individual projectile trajectory rays
+                    const halfArc = spread / 2;
+                    ctx.save();
+                    ctx.globalAlpha = alpha * 0.45;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, range, -halfArc, halfArc);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.setLineDash([7, 5]);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // Draw individual projectile trajectory lines (cap visual rays at 10 for clarity)
+                    const visCount = Math.min(count, 10);
+                    for (let i = 0; i < visCount; i++) {
+                        const frac = visCount === 1 ? 0.5 : (i / (visCount - 1));
+                        const rayAng = -halfArc + frac * spread;
+                        const ex = Math.cos(rayAng) * range;
+                        const ey = Math.sin(rayAng) * range;
+                        ctx.beginPath();
+                        ctx.moveTo(Math.cos(rayAng) * 18, Math.sin(rayAng) * 18);
+                        ctx.lineTo(ex, ey);
+                        ctx.stroke();
+                        // Small arrowhead on each projectile ray
+                        const tipLen = 9;
+                        ctx.beginPath();
+                        ctx.moveTo(ex - Math.cos(rayAng - 0.45) * tipLen, ey - Math.sin(rayAng - 0.45) * tipLen);
+                        ctx.lineTo(ex, ey);
+                        ctx.lineTo(ex - Math.cos(rayAng + 0.45) * tipLen, ey - Math.sin(rayAng + 0.45) * tipLen);
+                        ctx.stroke();
+                    }
+                }
+                ctx.restore();
             } else if (spec.shape === 'cone') {
                 const range = spec.range || 150;
                 const halfArc = (spec.arc || 1.3) / 2;
