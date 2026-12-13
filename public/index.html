@@ -71330,38 +71330,14 @@ if (typeof module !== 'undefined' && module.exports) {
                         ctx.stroke();
                     }
                 } else {
-                    // Fanned multi-projectile cone + individual projectile trajectory rays
+                    // Clean sector (cone) indicator for multi-projectile spreads (easy on the eyes, no cluttered rays)
                     const halfArc = spread / 2;
-                    ctx.save();
-                    ctx.globalAlpha = alpha * 0.45;
                     ctx.beginPath();
                     ctx.moveTo(0, 0);
                     ctx.arc(0, 0, range, -halfArc, halfArc);
                     ctx.closePath();
                     ctx.fill();
-                    ctx.setLineDash([7, 5]);
                     ctx.stroke();
-                    ctx.restore();
-
-                    // Draw individual projectile trajectory lines (cap visual rays at 10 for clarity)
-                    const visCount = Math.min(count, 10);
-                    for (let i = 0; i < visCount; i++) {
-                        const frac = visCount === 1 ? 0.5 : (i / (visCount - 1));
-                        const rayAng = -halfArc + frac * spread;
-                        const ex = Math.cos(rayAng) * range;
-                        const ey = Math.sin(rayAng) * range;
-                        ctx.beginPath();
-                        ctx.moveTo(Math.cos(rayAng) * 18, Math.sin(rayAng) * 18);
-                        ctx.lineTo(ex, ey);
-                        ctx.stroke();
-                        // Small arrowhead on each projectile ray
-                        const tipLen = 9;
-                        ctx.beginPath();
-                        ctx.moveTo(ex - Math.cos(rayAng - 0.45) * tipLen, ey - Math.sin(rayAng - 0.45) * tipLen);
-                        ctx.lineTo(ex, ey);
-                        ctx.lineTo(ex - Math.cos(rayAng + 0.45) * tipLen, ey - Math.sin(rayAng + 0.45) * tipLen);
-                        ctx.stroke();
-                    }
                 }
                 ctx.restore();
             } else if (spec.shape === 'cone') {
