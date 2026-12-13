@@ -4061,9 +4061,14 @@
         function getMouseWorldPosition() {
             if (window.isMobileDeviceMode && typeof player !== 'undefined' && player && !player.dead && typeof window._mobileAimAngle === 'number') {
                 const aimDist = typeof window._mobileAimDist === 'number' ? window._mobileAimDist : 280;
+                const rawX = player.x + Math.cos(window._mobileAimAngle) * aimDist;
+                const rawY = player.y + Math.sin(window._mobileAimAngle) * aimDist;
+                if (typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(player)) {
+                    return { x: rawX, y: rawY };
+                }
                 return {
-                    x: Math.max(20, Math.min(WORLD_SIZE - 20, player.x + Math.cos(window._mobileAimAngle) * aimDist)),
-                    y: Math.max(20, Math.min(WORLD_SIZE - 20, player.y + Math.sin(window._mobileAimAngle) * aimDist))
+                    x: Math.max(20, Math.min(WORLD_SIZE - 20, rawX)),
+                    y: Math.max(20, Math.min(WORLD_SIZE - 20, rawY))
                 };
             }
             const zoom = (camera && camera.zoom) ? camera.zoom : 1;
@@ -4135,10 +4140,11 @@
         function getEntityAimPosition(entity, defaultDist = 300, maxDist = Infinity) {
             if (!entity) return getMouseWorldPosition();
             if (entity.isPlayer) {
+                const inRemoteRealm = (typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(entity));
                 if (window.autoAimEnabled && !entity.dead) {
                     const autoTarget = findCloseRangeAutoAimTarget(entity.x, entity.y, Math.min(window.AUTO_AIM_CLOSE_RANGE || 420, Number.isFinite(maxDist) ? maxDist : 420));
                     if (autoTarget) {
-                        return {
+                        return inRemoteRealm ? { x: autoTarget.x, y: autoTarget.y } : {
                             x: Math.max(20, Math.min(WORLD_SIZE - 20, autoTarget.x)),
                             y: Math.max(20, Math.min(WORLD_SIZE - 20, autoTarget.y))
                         };
@@ -4150,13 +4156,15 @@
                     const dy = worldPos.y - entity.y;
                     const d = Math.hypot(dx, dy);
                     if (d > maxDist && d > 0) {
-                        return {
-                            x: Math.max(20, Math.min(WORLD_SIZE - 20, entity.x + (dx / d) * maxDist)),
-                            y: Math.max(20, Math.min(WORLD_SIZE - 20, entity.y + (dy / d) * maxDist))
+                        const tx = entity.x + (dx / d) * maxDist;
+                        const ty = entity.y + (dy / d) * maxDist;
+                        return inRemoteRealm ? { x: tx, y: ty } : {
+                            x: Math.max(20, Math.min(WORLD_SIZE - 20, tx)),
+                            y: Math.max(20, Math.min(WORLD_SIZE - 20, ty))
                         };
                     }
                 }
-                return {
+                return inRemoteRealm ? { x: worldPos.x, y: worldPos.y } : {
                     x: Math.max(20, Math.min(WORLD_SIZE - 20, worldPos.x)),
                     y: Math.max(20, Math.min(WORLD_SIZE - 20, worldPos.y))
                 };
@@ -4503,8 +4511,44 @@
         }
 
         // Swept segment-vs-AABB obstacle clamp so neither velocity knockbacks (kbx/kby) nor instant displacements (e.x += ...) can EVER tunnel or phase through walls!
+        function isInRemoteJusticeRealm(ent) {
+            return !!(ent && ent.inRealm && ent.realm && ent.realm.type === 'justice' && !ent.realm.del);
+        }
+
+        function clampEntityToJusticeRealm(ent) {
+            if (!isInRemoteJusticeRealm(ent)) return false;
+            const realm = ent.realm;
+            const maxR = Math.max(40, (realm.radius || 600) - (ent.radius || 20));
+            const dx = ent.x - realm.x;
+            const dy = ent.y - realm.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR && dist > 0.001) {
+                ent.x = realm.x + (dx / dist) * maxR;
+                ent.y = realm.y + (dy / dist) * maxR;
+            }
+            return true;
+        }
+
+        function snapCameraToEntity(ent) {
+            if (!ent || typeof camera === 'undefined' || !camera || typeof CANVAS === 'undefined' || !CANVAS) return;
+            const zoom = camera.zoom || 1;
+            const viewW = CANVAS.width / zoom;
+            const viewH = CANVAS.height / zoom;
+            let cx = ent.x - viewW / 2;
+            let cy = ent.y - viewH / 2;
+            if (!isInRemoteJusticeRealm(ent)) {
+                cx = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, cx));
+                cy = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, cy));
+            }
+            camera.x = cx;
+            camera.y = cy;
+            camera.baseX = cx;
+            camera.baseY = cy;
+        }
+
         function clampEntityKnockbackWalls(entity, fromX, fromY) {
             if (!entity || entity.dead || !(entity instanceof Entity)) return;
+            if (isInRemoteJusticeRealm(entity)) { clampEntityToJusticeRealm(entity); return; }
             if (entity instanceof FallenStatue || entity instanceof DefenseTower || entity instanceof MainTower) return;
             if (entity.isTargetable === false) return;
 
@@ -4627,6 +4671,7 @@
 
         function enforceMapWallsAndRicoBoxes(entity, startX, startY, dt) {
             if (!entity || entity.dead || !(entity instanceof Entity)) return;
+            if (isInRemoteJusticeRealm(entity)) { clampEntityToJusticeRealm(entity); return; }
             if (entity instanceof FallenStatue || entity instanceof DefenseTower || entity instanceof MainTower) return;
             if (entity.isTargetable === false) return;
 
@@ -10585,6 +10630,10 @@
                         return;
                     }
                 }
+                // Apollo's JusticeRealm: enemies inside take +20% damage from Apollo's own attacks (NOT from the realm's 120 DPS burn)
+                if (this.inRealm && this.realm && this.realm.type === 'justice' && !this.realm.del && src && src === this.realm.owner && !(meta && meta.isRealmDot)) {
+                    amt = Math.round(amt * 1.2);
+                }
 
                 // Prevent mind-controlled target from damaging its Karen controller
                 if (src && (src.mindControlledBy === this || (src.owner && src.owner.mindControlledBy === this) || (this.mindControlActive && this.mindControlledTarget === src))) {
@@ -11534,8 +11583,21 @@
                     for(let i = 0; i < 2; i++) particles.push(new Particle(this.x, this.y, '#00ffff', 3, 0.3));
                     // Teleport when windup completes
                     if(this.teleportWindup <= 0 && this.teleportTarget) {
+                        if (this.pendingQTeleportTarget && !this.pendingQTeleportTarget.dead) {
+                            const tgt = this.pendingQTeleportTarget;
+                            const sameRealmState = (!this.inRealm && !tgt.inRealm) || (this.inRealm && tgt.inRealm && this.realmId && tgt.realmId === this.realmId);
+                            if (sameRealmState) {
+                                this.teleportTarget = { x: tgt.x, y: tgt.y };
+                            }
+                        }
                         this.x = this.teleportTarget.x;
                         this.y = this.teleportTarget.y;
+                        if (typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(this)) {
+                            clampEntityToJusticeRealm(this);
+                        }
+                        this._preStepX = this.x;
+                        this._preStepY = this.y;
+                        this._blinkWallGrace = Math.max(this._blinkWallGrace || 0, 0.25);
 
                         // If this teleport was scheduled by Apollo Q, DO NOT remove the sun-mark here — leave it for Judgement Cut or natural expiry
                         if (this.pendingQTeleportTarget) {
@@ -11568,33 +11630,48 @@
                 if (this.inRealm) {
                     if (this.realmTimer > 0) this.realmTimer -= dt;
                     if (this.realmTimer <= 0 || (this.realmTarget && this.realmTarget.dead)) {
-                        // Restore position to where each participant started the realm
-                        if (this.realmReturnPos) {
-                            this.x = this.realmReturnPos.x;
-                            this.y = this.realmReturnPos.y;
-                        }
-
-                        // If there is a partner, restore and clear them as well (safety)
-                        try {
-                            if (this.realmTarget && this.realmTarget.inRealm && this.realmTarget.realmId === this.realmId) {
-                                if (this.realmTarget.realmReturnPos) {
-                                    this.realmTarget.x = this.realmTarget.realmReturnPos.x;
-                                    this.realmTarget.y = this.realmTarget.realmReturnPos.y;
-                                }
-                                this.realmTarget.inRealm = false;
-                                this.realmTarget.realmTimer = 0;
-                                this.realmTarget.realmId = null;
-                                this.realmTarget.realmTarget = null;
-                                this.realmTarget.realmReturnPos = null;
+                        if (this.realm && typeof this.realm.endRealmAndReturn === 'function') {
+                            this.realm.endRealmAndReturn();
+                        } else {
+                            // Restore position to where each participant started the realm
+                            if (this.realmReturnPos) {
+                                this.x = Math.max(50, Math.min(WORLD_SIZE - 50, this.realmReturnPos.x));
+                                this.y = Math.max(50, Math.min(WORLD_SIZE - 50, this.realmReturnPos.y));
+                                this._preStepX = this.x; this._preStepY = this.y;
+                                this._blinkWallGrace = Math.max(this._blinkWallGrace || 0, 0.4);
+                                this._postDashWallGrace = Math.max(this._postDashWallGrace || 0, 0.4);
                             }
-                        } catch (e) {}
 
-                        // Clear realm flags for this entity
-                        this.inRealm = false;
-                        this.realmTimer = 0;
-                        this.realmId = null;
-                        this.realmTarget = null;
-                        this.realmReturnPos = null;
+                            // If there is a partner, restore and clear them as well (safety)
+                            try {
+                                if (this.realmTarget && this.realmTarget.inRealm && this.realmTarget.realmId === this.realmId) {
+                                    if (this.realmTarget.realmReturnPos) {
+                                        this.realmTarget.x = Math.max(50, Math.min(WORLD_SIZE - 50, this.realmTarget.realmReturnPos.x));
+                                        this.realmTarget.y = Math.max(50, Math.min(WORLD_SIZE - 50, this.realmTarget.realmReturnPos.y));
+                                        this.realmTarget._preStepX = this.realmTarget.x; this.realmTarget._preStepY = this.realmTarget.y;
+                                        this.realmTarget._blinkWallGrace = Math.max(this.realmTarget._blinkWallGrace || 0, 0.4);
+                                        this.realmTarget._postDashWallGrace = Math.max(this.realmTarget._postDashWallGrace || 0, 0.4);
+                                    }
+                                    this.realmTarget.inRealm = false;
+                                    this.realmTarget.realmTimer = 0;
+                                    this.realmTarget.realmId = null;
+                                    this.realmTarget.realmTarget = null;
+                                    this.realmTarget.realmReturnPos = null;
+                                    this.realmTarget.realm = null;
+                                }
+                            } catch (e) {}
+
+                            // Clear realm flags for this entity
+                            this.inRealm = false;
+                            this.realmTimer = 0;
+                            this.realmId = null;
+                            this.realmTarget = null;
+                            this.realmReturnPos = null;
+                            this.realm = null;
+                            if (typeof player !== 'undefined' && this === player && typeof snapCameraToEntity === 'function') {
+                                snapCameraToEntity(player);
+                            }
+                        }
                     }
                 }
 
@@ -11650,7 +11727,7 @@
                     }
                 }
 
-                this.x=Math.max(20,Math.min(WORLD_SIZE-20,this.x));this.y=Math.max(20,Math.min(WORLD_SIZE-20,this.y));
+                if (typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(this)) { clampEntityToJusticeRealm(this); } else { this.x=Math.max(20,Math.min(WORLD_SIZE-20,this.x));this.y=Math.max(20,Math.min(WORLD_SIZE-20,this.y)); }
                 if (hasKbVel && typeof clampEntityKnockbackWalls === 'function') {
                     clampEntityKnockbackWalls(this, preKbX, preKbY);
                 }
@@ -12068,6 +12145,7 @@
                  // Towers are immovable and don't need safe zone handling
                  if (this instanceof DefenseTower || this instanceof MainTower) return false;
 
+                 if (this.inRealm) return false;
                  let distToCenter = Math.sqrt((this.x - WORLD_SIZE/2)**2 + (this.y - WORLD_SIZE/2)**2);
                  if (distToCenter > safeZoneRadius * 0.9) {
                     let ang = Math.atan2(WORLD_SIZE/2 - this.y, WORLD_SIZE/2 - this.x);
@@ -16810,8 +16888,50 @@
                 this.type = 'justice';
             }
 
+            endRealmAndReturn() {
+                if (this._ended) return;
+                this._ended = true;
+                this.del = true;
+                const participants = [this.owner, this.target];
+                for (let ent of participants) {
+                    if (!ent) continue;
+                    try {
+                        const ret = ent.realmReturnPos;
+                        if (!ent.dead && ret && Number.isFinite(ret.x) && Number.isFinite(ret.y)) {
+                            const rx = Math.max(50, Math.min(WORLD_SIZE - 50, ret.x));
+                            const ry = Math.max(50, Math.min(WORLD_SIZE - 50, ret.y));
+                            ent.x = rx;
+                            ent.y = ry;
+                            ent.vx = 0;
+                            ent.vy = 0;
+                            ent.knockbackX = 0;
+                            ent.knockbackY = 0;
+                            ent.knockbackDuration = 0;
+                            ent._preStepX = rx;
+                            ent._preStepY = ry;
+                            ent._blinkWallGrace = Math.max(ent._blinkWallGrace || 0, 0.45);
+                            ent._postDashWallGrace = Math.max(ent._postDashWallGrace || 0, 0.45);
+                            effectsAdd(new WaveShockwave(rx, ry, 110, 0.35, '#fef08a', '#f97316'));
+                        }
+                        ent.inRealm = false;
+                        ent.realmTimer = 0;
+                        ent.realmId = null;
+                        ent.realmTarget = null;
+                        ent.realmReturnPos = null;
+                        ent.realm = null;
+                        if (typeof player !== 'undefined' && ent === player && typeof snapCameraToEntity === 'function') {
+                            snapCameraToEntity(player);
+                        }
+                    } catch (_) {}
+                }
+            }
+
             update(dt) {
-                this.life -= dt; if (this.life <= 0) { this.del = true; if (this.owner) this.owner.inRealm = false; return; }
+                this.life -= dt;
+                if (this.life <= 0) {
+                    this.endRealmAndReturn();
+                    return;
+                }
                 this.tick += dt;
 
                 // Spawn continuous solar embers & boundary corona sparks inside the Sun Realm
@@ -16827,45 +16947,23 @@
                     ));
                 }
 
-                // apply 100 DPS to the specific target while inside the realm (every 1s)
+                // apply 120 DPS to the specific target while inside the realm (every 1s, NOT boosted by Apollo's +20% bonus)
                 if (this.tick >= 1.0) {
                     this.tick -= 1.0;
                     try {
                         if (this.target && !this.target.dead) {
                             let d = Math.hypot(this.target.x - this.x, this.target.y - this.y);
-                            if (d < this.radius) {
-                                this.target.takeDamage(100, this.owner);
+                            if (d <= this.radius + 40) {
+                                this.target.takeDamage(120, this.owner, { isRealmDot: true });
                                 effectsAdd(new WaveShockwave(this.target.x, this.target.y, 95, 0.38, '#fef08a', '#f97316'));
                             }
                         }
                     } catch (err) { /* safe-guard */ }
                 }
 
-                // If the marked target dies, end the JusticeRealm immediately and restore owner/cleanup
-                if (this.target && this.target.dead) {
-                    this.del = true;
-                    try {
-                        if (this.owner) {
-                            if (this.owner.realmReturnPos) {
-                                this.owner.x = this.owner.realmReturnPos.x;
-                                this.owner.y = this.owner.realmReturnPos.y;
-                            }
-                            this.owner.inRealm = false;
-                            this.owner.realmTimer = 0;
-                            this.owner.realmId = null;
-                            this.owner.realmTarget = null;
-                            this.owner.realmReturnPos = null;
-                            this.owner.realm = null;
-                        }
-                        if (this.target) {
-                            this.target.inRealm = false;
-                            this.target.realmTimer = 0;
-                            this.target.realmId = null;
-                            this.target.realmTarget = null;
-                            this.target.realmReturnPos = null;
-                            this.target.realm = null;
-                        }
-                    } catch (_) {}
+                // If either participant dies, end the JusticeRealm immediately and cleanly restore the survivor
+                if ((this.target && this.target.dead) || (this.owner && this.owner.dead)) {
+                    this.endRealmAndReturn();
                     return;
                 }
 
@@ -30364,15 +30462,23 @@
                 // Two-stage Q managed by qStage (0 = ready, 1 = marked)
                 if (this.qStage === 1) {
                     // second cast -> full cooldown and teleport
-                    this.qCD = 7;
+                    this.qCD = 6;
 
                     let closestTarget = null, minDist = Infinity;
+                    let closestSameRealm = null, minSameRealmDist = Infinity;
                     for (let e of this.sunMarkedEnemies) {
                         if (!e.dead) {
                             let d = Math.sqrt((e.x - this.x)**2 + (e.y - this.y)**2);
-                            if (d < minDist) { minDist = d; closestTarget = e; }
+                            if (this.inRealm && e.inRealm && e.realmId && this.realmId && e.realmId === this.realmId) {
+                                if (d < minSameRealmDist) { minSameRealmDist = d; closestSameRealm = e; }
+                            } else if (!this.inRealm && !e.inRealm) {
+                                if (d < minDist) { minDist = d; closestTarget = e; }
+                            } else if (d < minDist) {
+                                minDist = d; closestTarget = e;
+                            }
                         }
                     }
+                    if (closestSameRealm) closestTarget = closestSameRealm;
 
                     // If there are no valid marked targets, refund Q immediately
                     if (!closestTarget) {
@@ -30382,20 +30488,19 @@
                         return;
                     }
 
-                    // If Apollo is currently inside a JusticeRealm, DEFER the teleport until the realm ends
-                    this.qCD = 7; // start full cooldown now
+                    this.qCD = 6; // start full cooldown now
                     this.pendingQTeleportTarget = closestTarget;
-                    if (this.inRealm && this.realm && this.realm.type === 'justice') {
-                        this.pendingQTeleportDeferred = true; // wait for realm to finish
-                        // visual cue for deferred teleport
-                        for (let i = 0; i < 8; i++) particles.push(new Particle(this.x, this.y, '#FFD700', 2, 0.6, (Math.random()-0.5)*200, (Math.random()-0.5)*200));
 
-                        // clear local q-stage immediately to prevent double-casts while deferred
+                    // Only defer if Apollo is in a realm and the marked target is OUTSIDE that realm (never break realm isolation)
+                    const targetInSameRealm = !!(this.inRealm && closestTarget.inRealm && this.realmId && closestTarget.realmId === this.realmId);
+                    if (this.inRealm && !targetInSameRealm) {
+                        this.pendingQTeleportDeferred = true; // wait for realm to finish
+                        for (let i = 0; i < 8; i++) particles.push(new Particle(this.x, this.y, '#FFD700', 2, 0.6, (Math.random()-0.5)*200, (Math.random()-0.5)*200));
                         this.qStage = 0; this.qStageTimer = 0; this.qTeleported = false;
                         return;
                     }
 
-                    // Schedule teleport windup (0.1s) — normal behavior when not in realm
+                    // Schedule teleport windup (0.1s) — works both in normal map and inside Sun Realm (JusticeRealm)
                     this.teleportWindup = 0.1;
                     this.teleportTarget = { x: closestTarget.x, y: closestTarget.y };
 
@@ -30596,38 +30701,50 @@
                     try {
                         if (!target || target.dead) return;
                         if (target === closestEnemy && closestEnemy.team !== apOwner.team) {
+                            // Never nest realms if either participant is already in one
+                            if (apOwner.inRealm || closestEnemy.inRealm) return;
                             proj.hitTarget = true;
 
-                            // choose an arena center far from both participants
-                            let arenaX = null, arenaY = null;
-                            // Prefer an arena location that is very far from both players (feels like a separate island/map).
-                            for (let attempt = 0; attempt < 32; attempt++) {
-                                // pick candidate near edges/corners to feel remote
-                                const cornerPad = 250;
-                                const pickCorner = Math.floor(Math.random()*4);
-                                let ax = (pickCorner===0 ? cornerPad : WORLD_SIZE - cornerPad) + (Math.random()-0.5)*200;
-                                let ay = (pickCorner===1 ? cornerPad : WORLD_SIZE - cornerPad) + (Math.random()-0.5)*200;
-                                // bias candidates toward corners but keep them inside WORLD bounds
-                                ax = Math.max(100, Math.min(WORLD_SIZE-100, ax));
-                                ay = Math.max(100, Math.min(WORLD_SIZE-100, ay));
-                                let d1 = Math.hypot(ax - apOwner.x, ay - apOwner.y);
-                                let d2 = Math.hypot(ax - closestEnemy.x, ay - closestEnemy.y);
-                                // require a larger separation so arena feels distant
-                                if (d1 > 1500 && d2 > 1500) { arenaX = ax; arenaY = ay; break; }
-                            }
-                            // fallback: use a reasonably distant center if a corner candidate wasn't found
-                            if (arenaX === null) { arenaX = WORLD_SIZE/2 + (Math.random()-0.5)*1200; arenaY = WORLD_SIZE/2 + (Math.random()-0.5)*1200; }
-                            const offset = 120;
+                            // Place Apollo's JusticeRealm in a completely remote off-map pocket dimension (impossible to intervene)
+                            const realmSlot = rid % 6;
+                            const arenaX = WORLD_SIZE + 3600 + realmSlot * 1800;
+                            const arenaY = WORLD_SIZE + 3600;
+                            const offset = 140;
 
-                            // teleport participants into the realm (opposite sides) and stop momentum
+                            const ownerRetX = Math.max(50, Math.min(WORLD_SIZE - 50, apOwner.x));
+                            const ownerRetY = Math.max(50, Math.min(WORLD_SIZE - 50, apOwner.y));
+                            const enemyRetX = Math.max(50, Math.min(WORLD_SIZE - 50, closestEnemy.x));
+                            const enemyRetY = Math.max(50, Math.min(WORLD_SIZE - 50, closestEnemy.y));
+
+                            // create the JUSTICE realm (distinct from Ming's Realm) and attach the marked target
+                            const realm = new JusticeRealm(apOwner, arenaX, arenaY, 8.0, closestEnemy);
+                            entities.push(realm);
+
+                            // teleport participants into the remote realm (opposite sides) and stop all momentum cleanly
                             apOwner.realmId = rid; apOwner.inRealm = true; apOwner.realmTimer = 8; apOwner.realmTarget = closestEnemy;
-                            apOwner.realmReturnPos = { x: apOwner.x, y: apOwner.y };
-                            apOwner.x = arenaX - offset; apOwner.y = arenaY; apOwner.vx = 0; apOwner.vy = 0; apOwner.shield += 1020;
+                            apOwner.realmReturnPos = { x: ownerRetX, y: ownerRetY };
+                            apOwner.realm = realm;
+                            apOwner.x = arenaX - offset; apOwner.y = arenaY;
+                            apOwner.vx = 0; apOwner.vy = 0; apOwner.knockbackX = 0; apOwner.knockbackY = 0; apOwner.knockbackDuration = 0;
+                            apOwner._preStepX = apOwner.x; apOwner._preStepY = apOwner.y;
+                            apOwner._blinkWallGrace = Math.max(apOwner._blinkWallGrace || 0, 0.45);
+                            apOwner._postDashWallGrace = Math.max(apOwner._postDashWallGrace || 0, 0.45);
+                            apOwner.shield += 1020;
                             apOwner.eCD = 0;
 
                             closestEnemy.realmId = rid; closestEnemy.inRealm = true; closestEnemy.realmTimer = 8; closestEnemy.realmTarget = apOwner;
-                            closestEnemy.realmReturnPos = { x: closestEnemy.x, y: closestEnemy.y };
-                            closestEnemy.x = arenaX + offset; closestEnemy.y = arenaY; closestEnemy.vx = 0; closestEnemy.vy = 0;
+                            closestEnemy.realmReturnPos = { x: enemyRetX, y: enemyRetY };
+                            closestEnemy.realm = realm;
+                            closestEnemy.x = arenaX + offset; closestEnemy.y = arenaY;
+                            closestEnemy.vx = 0; closestEnemy.vy = 0; closestEnemy.knockbackX = 0; closestEnemy.knockbackY = 0; closestEnemy.knockbackDuration = 0;
+                            closestEnemy._preStepX = closestEnemy.x; closestEnemy._preStepY = closestEnemy.y;
+                            closestEnemy._blinkWallGrace = Math.max(closestEnemy._blinkWallGrace || 0, 0.45);
+                            closestEnemy._postDashWallGrace = Math.max(closestEnemy._postDashWallGrace || 0, 0.45);
+
+                            // Snap camera immediately if the local player entered the remote realm
+                            if (typeof player !== 'undefined' && (player === apOwner || player === closestEnemy) && typeof snapCameraToEntity === 'function') {
+                                snapCameraToEntity(player);
+                            }
 
                             // visual at the remote arena center
                             for (let i = 0; i < 60; i++) {
@@ -30635,12 +30752,6 @@
                                 let vel = new Vector2(Math.cos(angle), Math.sin(angle)).mult(300);
                                 particles.push(new Particle(arenaX, arenaY, '#FFD700', 6, 1, vel.x, vel.y));
                             }
-
-                            // create the JUSTICE realm (distinct from Ming's Realm) and attach the marked target
-                            const realm = new JusticeRealm(apOwner, arenaX, arenaY, 8.0, closestEnemy);
-                            entities.push(realm);
-                            apOwner.realm = realm;
-                            closestEnemy.realm = realm;
 
                             // Ensure the sun-mark persists while the JusticeRealm is active
                             try {
@@ -37882,9 +37993,9 @@
                 ],
                 apollo: [
                     '<strong>Basic - Fire Punch:</strong> Fiery close-range punch. <em>(1s cooldown)</em>',
-                    '<strong>Q - Fire Punch Energy:</strong> Fires a solar blast that marks enemies with a Sun brand (☀️) and heals Apollo on hit. <em>(4s cooldown)</em>',
+                    '<strong>Q - Fire Punch Energy:</strong> Fires a solar blast that marks enemies with a Sun brand (☀️) and heals Apollo on hit. <em>(6s cooldown)</em>',
                     '<strong>E - Judgement Cut:</strong> Slashes enemies; hitting a Sun-marked target consumes the mark to instantly reset E\'s cooldown. <em>(5s cooldown)</em>',
-                    '<strong>F - Sunball Realm:</strong> Pulls the nearest enemy into a 1v1 solar duel arena for 8s while granting Apollo a large shield and speed buff. <em>(24s cooldown)</em>'
+                    '<strong>F - Sunball Realm:</strong> Banishes Apollo and the nearest enemy to a completely remote, unintervenable 1v1 solar realm for 8s (120 DPS burn, +20% damage from Apollo\'s attacks, shield & speed buff). <em>(40s cooldown)</em>'
                 ],
                 zeus: [
                     '<strong>Passive - Thunder Refrain:</strong> Every 5 basic hits (3 during King of the Gods) refreshes Q and E cooldowns.',
@@ -38369,9 +38480,9 @@
                 ],
                 apollo: [
                     '<strong>Basic - Fire Punch:</strong> Fiery punch dealing 150 damage. <em>(1s cooldown)</em>',
-                    '<strong>Q - Fire Punch Energy:</strong> Shoots solar energy dealing 500 damage, marking targets with a Sun brand (☀️), and healing Apollo for 300 HP on hit. <em>(4s cooldown)</em>',
+                    '<strong>Q - Fire Punch Energy:</strong> Shoots solar energy dealing 500 damage, marking targets with a Sun brand (☀️), and healing Apollo for 300 HP on hit. <em>(6s cooldown)</em>',
                     '<strong>E - Judgement Cut:</strong> Slashes for 600 damage; hitting a Sun-marked target consumes the mark and immediately resets E\'s cooldown to 0s. <em>(5s cooldown)</em>',
-                    '<strong>F - Sunball Realm:</strong> Banishes Apollo and the closest enemy into a 1v1 solar duel realm for 8s, granting Apollo +1,020 shield and 1.5x movement speed. <em>(24s cooldown)</em>'
+                    '<strong>F - Sunball Realm:</strong> Banishes Apollo and the closest enemy into a completely remote, unintervenable 1v1 solar realm for 8s, dealing 120 DPS, amplifying Apollo\'s own attacks by +20%, and granting Apollo +1,020 shield and 1.5x movement speed. <em>(40s cooldown)</em>'
                 ],
                 zeus: [
                     '<strong>Passive - Thunder Refrain:</strong> Every 5 basic hits refreshes Q and E cooldowns (requires only 3 basic hits during King of the Gods form).',
@@ -53544,7 +53655,7 @@
             else if(p instanceof Faik){c1=p.qCD;m1=7;c2=p.eCD;m2=5;c3=p.fCD;m3=22;c4=0;m4=1;}
             else if(p instanceof Vival){c1=p.qCD;m1=5.2;c2=p.eCD;m2=9;c3=p.fCD;m3=15.5;c4=p.gCD;m4=90;}
             else if(p instanceof Bai){ c1 = p.qCD; m1 = 4.5; c2 = p.eCD; m2 = 6; c3 = p.fCD; m3 = 24; c4 = p.rCD; m4 = 24; }
-            else if(p instanceof Apollo){ c1 = p.qCD; m1 = 7; c2 = p.eCD; m2 = 5; c3 = p.fCD; m3 = 40; c4 = p.rCD; m4 = 40; }
+            else if(p instanceof Apollo){ c1 = p.qCD; m1 = 6; c2 = p.eCD; m2 = 5; c3 = p.fCD; m3 = 40; c4 = p.rCD; m4 = 40; }
             else if(p instanceof Lune){ c1 = p.qCD; m1 = 5; c2 = p.eCD; m2 = 6; c3 = p.fCD; m3 = 15; c4 = 0; m4 = 1; }
             else if(p instanceof BrunoAlexander){ c1 = p.qCD; m1 = 11; c2 = p.eCD; m2 = 6; c3 = p.fCD; m3 = 18; c4 = p.gCD; m4 = 20; }
             else if(p instanceof Everdawn){ c1 = p.qCD; m1 = 8.5; c2 = p.eCD; m2 = 3.5; c3 = p.fCD; m3 = 22; c4 = p.gCD; m4 = 13; }
@@ -54846,8 +54957,14 @@
                                 if (stepDist > 0.01 && stepDist <= maxWalkStep) {
                                     const analogScale = Math.min(1, jMag);
                                     const nx = jx / jMag, ny = jy / jMag;
-                                    e.x = Math.max(20, Math.min(WORLD_SIZE - 20, movementStartX + nx * stepDist * analogScale));
-                                    e.y = Math.max(20, Math.min(WORLD_SIZE - 20, movementStartY + ny * stepDist * analogScale));
+                                    if (typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(e)) {
+                                        e.x = movementStartX + nx * stepDist * analogScale;
+                                        e.y = movementStartY + ny * stepDist * analogScale;
+                                        clampEntityToJusticeRealm(e);
+                                    } else {
+                                        e.x = Math.max(20, Math.min(WORLD_SIZE - 20, movementStartX + nx * stepDist * analogScale));
+                                        e.y = Math.max(20, Math.min(WORLD_SIZE - 20, movementStartY + ny * stepDist * analogScale));
+                                    }
                                 }
                             }
                         }
@@ -54887,8 +55004,12 @@
                                         e.x += Math.cos(e.angle) * effSpd * 0.55 * dt;
                                         e.y += Math.sin(e.angle) * effSpd * 0.55 * dt;
                                     }
-                                    e.x = Math.max(20, Math.min(WORLD_SIZE - 20, e.x));
-                                    e.y = Math.max(20, Math.min(WORLD_SIZE - 20, e.y));
+                                    if (typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(e)) {
+                                        clampEntityToJusticeRealm(e);
+                                    } else {
+                                        e.x = Math.max(20, Math.min(WORLD_SIZE - 20, e.x));
+                                        e.y = Math.max(20, Math.min(WORLD_SIZE - 20, e.y));
+                                    }
                                 }
                             }
                         }
@@ -55070,8 +55191,10 @@
                             camera.x += (tx - camera.x) * camAlpha;
                             camera.y += (ty - camera.y) * camAlpha;
 
-                            camera.x = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, camera.x));
-                            camera.y = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, camera.y));
+                            if (!(typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(player))) {
+                                camera.x = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, camera.x));
+                                camera.y = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, camera.y));
+                            }
                         }
                     } else {
                         camera.zoom = zoomScale;
@@ -55079,8 +55202,10 @@
                         const viewH = CANVAS.height / camera.zoom;
                         camera.x += (tx - camera.x) * camAlpha;
                         camera.y += (ty - camera.y) * camAlpha;
-                        camera.x = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, camera.x));
-                        camera.y = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, camera.y));
+                        if (!(typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(player))) {
+                            camera.x = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, camera.x));
+                            camera.y = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, camera.y));
+                        }
                     }
 
                     // Store unshaken camera coordinates so screenShake never jitters mouse aim indicator
@@ -55124,8 +55249,10 @@
                             const ty = specTarget.y - viewH / 2;
                             camera.x += (tx - camera.x) * 0.12;
                             camera.y += (ty - camera.y) * 0.12;
-                            camera.x = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, camera.x));
-                            camera.y = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, camera.y));
+                            if (!(typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(specTarget))) {
+                                camera.x = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, camera.x));
+                                camera.y = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, camera.y));
+                            }
                             updateHUD(specTarget);
                             let distToCenter = Math.sqrt((specTarget.x - WORLD_SIZE/2)**2 + (specTarget.y - WORLD_SIZE/2)**2);
                             let warning = document.getElementById('safeZoneWarning');
@@ -55147,8 +55274,10 @@
                             const ty = specTarget.y - viewH / 2;
                             camera.x += (tx - camera.x) * 0.12;
                             camera.y += (ty - camera.y) * 0.12;
-                            camera.x = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, camera.x));
-                            camera.y = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, camera.y));
+                            if (!(typeof isInRemoteJusticeRealm === 'function' && isInRemoteJusticeRealm(specTarget))) {
+                                camera.x = (viewW >= WORLD_SIZE) ? (WORLD_SIZE - viewW) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewW, camera.x));
+                                camera.y = (viewH >= WORLD_SIZE) ? (WORLD_SIZE - viewH) / 2 : Math.max(0, Math.min(WORLD_SIZE - viewH, camera.y));
+                            }
                             updateHUD(specTarget);
                         } else {
                             updateHUD(player);
