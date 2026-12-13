@@ -70881,16 +70881,27 @@ if (typeof module !== 'undefined' && module.exports) {
                     f: { shape: 'none' }
                 },
                 Gormo: {
-                    basic: { shape: 'cone', range: 150, arc: 1.4 },
+                    basic: target.empoweredBasic ? { shape: 'cone', range: 185, arc: 1.6 } : { shape: 'cone', range: 135, arc: 1.4 },
                     q: { shape: 'none' },
-                    e: { shape: 'cone', range: 135, arc: 1.57, holdToCast: true },
-                    f: { shape: 'line', range: 560, width: 64, holdToCast: true }
+                    e: { shape: 'line', range: 630, width: 64, holdToCast: true },
+                    f: (() => {
+                        const ratio = target.chargingF ? Math.min(1, Math.max(0, (target.fChargeTimer || 0) / (target.fMaxCharge || 1.5))) : 0;
+                        return {
+                            shape: 'multi_corridor',
+                            angles: [-0.24, 0, 0.24],
+                            range: Math.round(230 + (720 - 230) * ratio),
+                            width: Math.round(38 + (66 - 38) * ratio),
+                            holdToCast: true
+                        };
+                    })()
                 },
                 Ian: {
-                    basic: { shape: 'cone', range: 135, arc: 1.5 },
+                    basic: target.underwater ? { shape: 'none' } : { shape: 'cone', range: 135, arc: 1.5 },
                     q: { shape: 'dash', range: 176, width: 42 },
-                    e: { shape: 'dash', range: 135, width: 42 },
-                    f: { shape: 'none' }
+                    e: target.underwater
+                        ? { shape: 'dash_aoe', range: 135, width: 42, aoeRadius: 160 }
+                        : { shape: 'circle', radius: 160 },
+                    f: { shape: 'dash', range: 508, width: 56 }
                 },
                 Buster: {
                     basic: { shape: 'multishot', range: 300, count: 5, spread: 0.65 },
@@ -71095,7 +71106,10 @@ if (typeof module !== 'undefined' && module.exports) {
                 Cole: {
                     basic: { shape: 'line', range: 780, width: 24 },
                     q: { shape: 'line', range: 380, width: 32 },
-                    e: { shape: 'line', range: 1150, width: 38, holdToCast: true },
+                    e: (() => {
+                        const ratio = target.eCharging ? Math.min(1, Math.max(0, (target.eChargeTimer || 0) / (target.eChargeDuration || 1.0))) : 0.25;
+                        return { shape: 'line', range: Math.round(650 + 500 * ratio), width: Math.round(26 + 22 * ratio), holdToCast: true };
+                    })(),
                     f: { shape: 'dash', range: 238, width: 42 }
                 },
                 Rico: {
@@ -71127,7 +71141,10 @@ if (typeof module !== 'undefined' && module.exports) {
                 },
                 Ronald: {
                     basic: target.hasBall ? { shape: 'line', range: 148, width: 48 } : { shape: 'dash', range: 210, width: 44 },
-                    q: target.hasBall ? { shape: 'line', range: 750, width: 36, holdToCast: true } : { shape: 'circle', radius: 150 },
+                    q: target.hasBall ? (() => {
+                        const ratio = target.qCharging ? Math.min(1, Math.max(0, (target.qChargeTime || 0) / (target.maxQChargeTime || 1.5))) : 0.2;
+                        return { shape: 'line', range: Math.round(420 + 360 * ratio), width: Math.round(28 + 18 * ratio), holdToCast: true };
+                    })() : { shape: 'circle', radius: 150 },
                     e: target.hasBall ? { shape: 'cone', range: 215, arc: 3.0 } : { shape: 'dash', range: 320, width: 44 },
                     f: { shape: 'none' }
                 },
@@ -71158,7 +71175,10 @@ if (typeof module !== 'undefined' && module.exports) {
                 Mecca: {
                     basic: { shape: 'line', range: 210, width: 56 },
                     q: target.ascended ? { shape: 'dash', range: 350, width: 64 } : { shape: 'line', range: 205, width: 56 },
-                    e: target.ascended ? { shape: 'circle', radius: 240 } : { shape: 'dash', range: 520, width: 48, holdToCast: true },
+                    e: target.ascended ? { shape: 'circle', radius: 240 } : (() => {
+                        const ratio = target.eCharging ? Math.max(0.15, Math.min(1, (target.eChargeTime || 0) / (target.eMaxChargeTime || 1.0))) : 0.15;
+                        return { shape: 'dash', range: Math.round(140 + 380 * ratio), width: 48, holdToCast: true };
+                    })(),
                     f: target.ascended ? { shape: 'ground', range: 650, aoeRadius: 150 } : { shape: 'dash', range: 330, width: 64 },
                     g: { shape: 'none' }
                 },
@@ -71402,6 +71422,59 @@ if (typeof module !== 'undefined' && module.exports) {
                     ctx.moveTo(destX, destY - 11); ctx.lineTo(destX, destY + 11);
                     ctx.stroke();
                 }
+            } else if (spec.shape === 'multi_corridor') {
+                const range = spec.range || 300;
+                const hw = (spec.width || 42) / 2;
+                const angles = Array.isArray(spec.angles) && spec.angles.length ? spec.angles : [-0.24, 0, 0.24];
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.rotate(ang);
+                for (let i = 0; i < angles.length; i++) {
+                    ctx.save();
+                    ctx.rotate(angles[i]);
+                    ctx.beginPath();
+                    ctx.rect(0, -hw, range, hw * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Crisp forward arrowhead at tip of each corridor
+                    ctx.beginPath();
+                    ctx.moveTo(range - 12, -hw * 0.72);
+                    ctx.lineTo(range + 8, 0);
+                    ctx.lineTo(range - 12, hw * 0.72);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                ctx.restore();
+            } else if (spec.shape === 'dash_aoe') {
+                const range = spec.range || 160;
+                const hw = (spec.width || 42) / 2;
+                const aoeR = spec.aoeRadius || 150;
+                const pRef = (typeof player !== 'undefined' && player) ? player : null;
+                const ray = (!spec.canCrossWalls && pRef && typeof window.raycastMobileWall === 'function')
+                    ? window.raycastMobileWall(pRef.x, pRef.y, ang, range, pRef.radius || 20)
+                    : { hit: false, hitDist: range };
+                const effDist = ray.hit ? ray.hitDist : range;
+                const dCol = ray.hit ? '#ef4444' : col;
+                const dFill = ray.hit ? 'rgba(239, 68, 68, 0.20)' : fillCol;
+
+                ctx.save();
+                ctx.strokeStyle = dCol;
+                ctx.fillStyle = dFill;
+                ctx.translate(px, py);
+                ctx.rotate(ang);
+                // Dash corridor
+                ctx.beginPath();
+                ctx.rect(0, -hw, effDist, hw * 2);
+                ctx.fill();
+                ctx.stroke();
+                // Landing AoE circle at end of dash
+                ctx.beginPath();
+                ctx.arc(effDist, 0, aoeR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.setLineDash([10, 6]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.restore();
             } else if (spec.shape === 'dash') {
                 const range = spec.range || 260;
                 const hw = (spec.width || 42) / 2;
@@ -71492,7 +71565,7 @@ if (typeof module !== 'undefined' && module.exports) {
             // A) Held Ability Aim Indicator (Q / E / F / G)
             const abAim = window._mobileActiveAim;
             if (abAim) {
-                const spec = abAim.spec || window.getMobileAbilityIndicatorSpec(player, abAim.slot);
+                const spec = window.getMobileAbilityIndicatorSpec(player, abAim.slot) || abAim.spec;
                 if (!spec || spec.shape === 'none') return; // Rushes & self-buffs intentionally show no indicator
                 const isUlt = abAim.slot === 'f';
                 const col = abAim.cancelled ? '#ef4444' : (isUlt ? '#facc15' : '#38bdf8');
